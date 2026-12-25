@@ -23,7 +23,7 @@ test('content catalogue has stable unique IDs for skills, pets, mounts and event
 
 test('private Termux tunnel settings are ignored by Git', () => {
   const ignore = readFileSync(new URL('../.gitignore', import.meta.url), 'utf8');
-  assert.match(ignore, /^\\.termux-tunnel\\.env$/m);
+  assert.match(ignore, /^\.termux-tunnel\.env$/m);
 });
 
 test('Canvas HUD and Termux online scripts pass syntax checks', () => {
