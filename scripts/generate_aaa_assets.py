@@ -162,7 +162,7 @@ def world_region(asset_id,label,biome,color,grid_x,grid_z):
    ball(sc,asset_id+'_rock_'+str(i),(x,y+scale*.35,z),(scale,scale*.7,scale*1.15),COL['stone'],1)
  cx=grid_x*span;cz=grid_z*span;cy=world_height(cx,cz)
  rod(sc,asset_id+'_waystone',(cx,cy,cz),(cx,cy+1.4,cz),.22,COL['bronze'],12)
- sphere(sc,asset_id+'_waystone_core',(cx,cy+1.55,cz),(.24,.24,.24),COL['gold'],1)
+ ball(sc,asset_id+'_waystone_core',(cx,cy+1.55,cz),(.24,.24,.24),COL['gold'],1)
  return sc
 
 def textures(out):
