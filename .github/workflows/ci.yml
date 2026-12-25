@@ -31,7 +31,10 @@ jobs:
           node --check scripts/restore.js
           node --check scripts/secret-scan.js
           node --check scripts/verify-game-source.js
+          node --check scripts/self-heal.js
+          node --check scripts/load-test-100.js
           node --check tests/security.test.js
+          python -m py_compile scripts/generate_aaa_assets.py scripts/build_asset_pack.py scripts/verify_asset_pack.py
           npm run verify:game
       - name: Security and ownership tests
         run: npm test

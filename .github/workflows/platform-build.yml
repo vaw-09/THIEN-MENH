@@ -18,9 +18,15 @@ concurrency:
 jobs:
   web:
     name: Verify and package web client
+    needs: aaa-assets
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Download generated asset pack
+        uses: actions/download-artifact@v4
+        with:
+          name: thien-menh-aaa-assets-${{ github.sha }}
+          path: .
       - uses: actions/setup-node@v4
         with:
           node-version: 26
@@ -30,6 +36,7 @@ jobs:
         run: |
           npm run security:scan
           npm run verify:game
+          python scripts/verify_asset_pack.py
           npm test
           npm audit --audit-level=high
       - name: Upload web game
@@ -41,9 +48,15 @@ jobs:
 
   android:
     name: Build Android APK
+    needs: aaa-assets
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Download generated asset pack
+        uses: actions/download-artifact@v4
+        with:
+          name: thien-menh-aaa-assets-${{ github.sha }}
+          path: .
       - uses: actions/setup-node@v4
         with:
           node-version: 26

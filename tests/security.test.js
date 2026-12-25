@@ -157,3 +157,36 @@ test('encrypted backup restores and rejects tampering', async t => {
   assert.equal(after.prepare('SELECT value FROM private_data').get().value,'private-player-row');
   after.close();
 });
+
+
+test('safe self-heal validates integrity before cleanup and removes only expired rows', async t => {
+  const dir=mkdtempSync(join(tmpdir(),'tm-self-heal-test-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const file=join(dir,'maintenance.sqlite'),db=new Database(file),now=Date.now();
+  db.exec([
+    'CREATE TABLE combat_encounters(status TEXT NOT NULL,expires_at INTEGER NOT NULL,updated_at INTEGER NOT NULL)',
+    'CREATE TABLE loot_drops(expires_at INTEGER NOT NULL,claimed_at INTEGER)',
+    'CREATE TABLE sessions(expires_at INTEGER NOT NULL,revoked_at INTEGER,last_seen_at INTEGER NOT NULL)',
+    'CREATE TABLE anti_cheat_events(created_at INTEGER NOT NULL)',
+    'CREATE TABLE anti_cheat_state(restricted_until INTEGER NOT NULL,updated_at INTEGER NOT NULL)'
+  ].join(';'));
+  db.prepare("INSERT INTO combat_encounters(status,expires_at,updated_at) VALUES('active',?,0)").run(now-1);
+  db.prepare('INSERT INTO loot_drops(expires_at,claimed_at) VALUES(?,NULL)').run(now-1);
+  db.prepare('INSERT INTO sessions(expires_at,revoked_at,last_seen_at) VALUES(?,NULL,?)').run(now-31*86400000,now-31*86400000);
+  db.prepare('INSERT INTO anti_cheat_events(created_at) VALUES(?)').run(now-91*86400000);
+  db.prepare('INSERT INTO anti_cheat_state(restricted_until,updated_at) VALUES(?,?)').run(now-1,now-91*86400000);
+  db.close();
+  const env={...process.env,DB_FILE:file,NODE_ENV:'test'};
+  const checked=spawnSync(process.execPath,['scripts/self-heal.js','--check'],{cwd:root,env,encoding:'utf8'});
+  assert.equal(checked.status,0,checked.stderr||checked.stdout);
+  assert.match(checked.stdout,/\"mode\":\"check\"/);
+  const repaired=spawnSync(process.execPath,['scripts/self-heal.js'],{cwd:root,env,encoding:'utf8'});
+  assert.equal(repaired.status,0,repaired.stderr||repaired.stdout);
+  const after=new Database(file,{readonly:true});
+  assert.equal(after.prepare("SELECT COUNT(*) AS n FROM combat_encounters WHERE status='expired'").get().n,1);
+  assert.equal(after.prepare('SELECT COUNT(*) AS n FROM loot_drops').get().n,0);
+  assert.equal(after.prepare('SELECT COUNT(*) AS n FROM sessions').get().n,0);
+  assert.equal(after.prepare('SELECT COUNT(*) AS n FROM anti_cheat_events').get().n,0);
+  assert.equal(after.prepare('SELECT COUNT(*) AS n FROM anti_cheat_state').get().n,0);
+  after.close();
+});
