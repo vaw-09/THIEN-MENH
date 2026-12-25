@@ -76,11 +76,11 @@ test('server-authoritative region teleport uses approved destinations and cooldo
   assert.deepEqual(world.teleport('a', 'world_huyen_thiet', 2000), { ok: false, reason: 'cooldown' });
   assert.deepEqual(world.teleport('a', 'unknown', 8000), { ok: false, reason: 'region' });
   assert.deepEqual(world.teleport('a', 'world_huyen_thiet', 8000), { ok: true, regionId: 'world_huyen_thiet' });
+  assert.equal(player.x, 80);
+  assert.equal(player.z, 48);
   assert.deepEqual(world.teleport('a', 'world_linh_tuyen', 15000), { ok: true, regionId: 'world_linh_tuyen' });
   assert.equal(player.x, 8);
   assert.equal(player.z, 24);
   assert.equal(regionAt(player.x, player.z).id, 'world_thanh_van');
-  assert.equal(player.x, 80);
-  assert.equal(player.z, 48);
 });
 
