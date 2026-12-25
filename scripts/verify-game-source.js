@@ -23,8 +23,8 @@ try {
 } catch (error) { if (error.code !== 'ENOENT') throw error; }
 const loader = readFileSync(resolve(root, 'public/index.html'), 'utf8');
 const portal = readFileSync(resolve(root, 'public/portal.js'), 'utf8');
-for (const token of ['<canvas id="sky"','/portal.js','data-mode="login"','data-mode="register"','id="lobby-view"']) if (!loader.includes(token)) throw new Error('Login/lobby HTML missing required UI element: '+token);
-for (const token of ["'/game-v7/'","manifest.json","DecompressionStream('gzip')","m.sha256","/combat-client.js","/runtime/quality.js","/runtime/world-stream.js","/runtime/renderer-bridge.js","/runtime/mmo-client.js","/runtime/v7-patcher.js","THIEN_MENH_SELECTED_CHARACTER_ID","/api/auth/login","/api/auth/register","/api/auth/logout","/api/characters","/api/game/state","credentials:'same-origin'"]) if (!portal.includes(token)) throw new Error('Portal missing required secure game-flow feature: '+token);
+for (const token of ['<canvas id="sky"','/runtime/v7-patcher.js','/portal.js','data-mode="login"','data-mode="register"','id="lobby-view"']) if (!loader.includes(token)) throw new Error('Login/lobby HTML missing required UI element: '+token);
+for (const token of ["'/game-v7/'","manifest.json","DecompressionStream('gzip')","m.sha256","/combat-client.js","/runtime/quality.js","/runtime/world-stream.js","/runtime/renderer-bridge.js","/runtime/mmo-client.js","THIEN_MENH_SELECTED_CHARACTER_ID","/api/auth/login","/api/auth/register","/api/auth/logout","/api/characters","/api/game/state","credentials:'same-origin'"]) if (!portal.includes(token)) throw new Error('Portal missing required secure game-flow feature: '+token);
 if (!existsSync(resolve(root,'public/combat-client.js'))) throw new Error('Combat transport bridge is missing.');
 const bridge = readFileSync(resolve(root,'public/combat-client.js'),'utf8');
 for (const token of ["THIEN_MENH_COMBAT","/api/auth/csrf","X-CSRF-Token","startEncounter","claimLoot"]) if (!bridge.includes(token)) throw new Error('Combat bridge missing required API feature: '+token);
