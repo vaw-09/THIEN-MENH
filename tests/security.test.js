@@ -1,0 +1,126 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { createServer } from 'node:net';
+import { mkdtempSync, rmSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import Database from 'better-sqlite3';
+
+const root = new URL('..', import.meta.url).pathname;
+const temp = mkdtempSync(join(tmpdir(), 'tm-v7-test-'));
+const database = join(temp, 'players.sqlite');
+const probe = createServer();
+await new Promise(resolve => probe.listen(0, '127.0.0.1', resolve));
+const port = probe.address().port;
+await new Promise(resolve => probe.close(resolve));
+const origin = 'http://127.0.0.1:' + port;
+const child = spawn(process.execPath, ['server.js'], {
+  cwd: root,
+  env: { ...process.env, NODE_ENV:'test', PORT:String(port), DB_FILE:database, CORS_ORIGINS:origin, TRUST_PROXY_HOPS:'0' },
+  stdio:['ignore','pipe','pipe']
+});
+let output = '';
+child.stdout.on('data', b => output += b.toString());
+child.stderr.on('data', b => output += b.toString());
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function waitReady() {
+  for (let i=0;i<100;i++) {
+    try { const r=await fetch(origin+'/api/health'); if(r.ok)return; } catch {}
+    if(child.exitCode!==null)break;
+    await sleep(100);
+  }
+  throw new Error('server startup failed: '+output);
+}
+await waitReady();
+async function api(path, options={}) {
+  const headers={Origin:origin};
+  if(options.body!==undefined)headers['Content-Type']='application/json';
+  if(options.cookie)headers.Cookie=options.cookie;
+  if(options.csrf)headers['X-CSRF-Token']=options.csrf;
+  const response=await fetch(origin+path,{method:options.method||'GET',headers,body:options.body===undefined?undefined:JSON.stringify(options.body),redirect:'manual'});
+  return {status:response.status,json:await response.json().catch(()=>({})),setCookie:response.headers.get('set-cookie')};
+}
+const character = name => ({
+  name,gender:'male',hair:'long',hairColor:'#111925',robeColor:'#173d4c',trimColor:'#c8a45c',skinTone:'#d9b18d',
+  bodyBuild:'athletic',faceShape:'sharp',outfit:'battle',motionStyle:'heavy'
+});
+test('sessions, CSRF, account isolation, server reward and one-time loot', async t => {
+  t.after(async()=>{
+    child.kill('SIGTERM');
+    await Promise.race([new Promise(resolve=>child.once('exit',resolve)),sleep(2500)]);
+    rmSync(temp,{recursive:true,force:true});
+  });
+  const a=await api('/api/auth/register',{method:'POST',body:{username:'alpha_test',password:'A-long-passphrase-2026'}});
+  assert.equal(a.status,201);
+  assert.match(a.setCookie,/HttpOnly/i);
+  assert.match(a.setCookie,/SameSite=Strict/i);
+  assert.equal(a.json.token,undefined);
+  assert.equal(a.json.user.role,'user');
+  const cookieA=a.setCookie.split(';')[0];
+  const csrfA=(await api('/api/auth/csrf',{cookie:cookieA})).json.csrfToken;
+  assert.ok(csrfA);
+  const noCsrf=await api('/api/characters',{method:'POST',cookie:cookieA,body:character('No CSRF')});
+  assert.equal(noCsrf.status,403);
+  const charA=await api('/api/characters',{method:'POST',cookie:cookieA,csrf:csrfA,body:character('Thiên Mệnh')});
+  assert.equal(charA.status,201);
+  const idA=charA.json.character.id;
+  const b=await api('/api/auth/register',{method:'POST',body:{username:'beta_test',password:'Another-long-pass-2026'}});
+  assert.equal(b.status,201);
+  const cookieB=b.setCookie.split(';')[0];
+  const csrfB=(await api('/api/auth/csrf',{cookie:cookieB})).json.csrfToken;
+  const charB=await api('/api/characters',{method:'POST',cookie:cookieB,csrf:csrfB,body:character('Nguyệt Ly')});
+  assert.equal(charB.status,201);
+  assert.equal((await api('/api/game/state?characterId='+idA,{cookie:cookieB})).status,404);
+  assert.equal((await api('/api/characters/'+idA,{method:'PUT',cookie:cookieB,csrf:csrfB,body:character('Hijack')})).status,404);
+  assert.equal((await api('/api/characters/'+idA,{method:'DELETE',cookie:cookieB,csrf:csrfB})).status,404);
+  const forged=await api('/api/game/enemies/wolf/defeat',{method:'POST',cookie:cookieA,csrf:csrfA,body:{characterId:idA,xp:999999,rarity:'legendary'}});
+  assert.equal(forged.status,400);
+  const unknown=await api('/api/game/enemies/fake-dragon/defeat',{method:'POST',cookie:cookieA,csrf:csrfA,body:{characterId:idA}});
+  assert.equal(unknown.status,400);
+  const defeat=await api('/api/game/enemies/dragon/defeat',{method:'POST',cookie:cookieA,csrf:csrfA,body:{characterId:idA,position:[0,0,0]}});
+  assert.equal(defeat.status,200);
+  assert.equal(defeat.json.state.xp,150);
+  assert.equal(defeat.json.state.realm,2);
+  assert.ok(defeat.json.drop.id);
+  const claimed=await api('/api/game/loot/'+defeat.json.drop.id+'/claim',{method:'POST',cookie:cookieA,csrf:csrfA,body:{characterId:idA}});
+  assert.equal(claimed.status,200);
+  assert.equal(claimed.json.state.inventory.length,1);
+  const duplicate=await api('/api/game/loot/'+defeat.json.drop.id+'/claim',{method:'POST',cookie:cookieA,csrf:csrfA,body:{characterId:idA}});
+  assert.equal(duplicate.status,404);
+  const item=claimed.json.item;
+  const wrongSlot=await api('/api/game/equipment',{method:'POST',cookie:cookieA,csrf:csrfA,body:{characterId:idA,itemId:item.id,slot:item.slot==='weapon'?'armor':'weapon'}});
+  assert.equal(wrongSlot.status,400);
+  const equip=await api('/api/game/equipment',{method:'POST',cookie:cookieA,csrf:csrfA,body:{characterId:idA,itemId:item.id,slot:item.slot}});
+  assert.equal(equip.status,200);
+  assert.equal((await api('/api/admin/metrics',{cookie:cookieB})).status,403);
+  assert.equal((await api('/api/auth/logout',{method:'POST',cookie:cookieA,csrf:csrfA})).status,200);
+  assert.equal((await api('/api/auth/me',{cookie:cookieA})).status,401);
+});
+
+test('encrypted backup restores and rejects tampering', async t => {
+  const dir=mkdtempSync(join(tmpdir(),'tm-backup-test-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const source=join(dir,'source.sqlite'),target=join(dir,'target.sqlite'),backups=join(dir,'backups');
+  const db=new Database(source);
+  db.exec('CREATE TABLE private_data(value TEXT NOT NULL)');
+  db.prepare('INSERT INTO private_data(value) VALUES(?)').run('private-player-row');
+  db.close();
+  const env={...process.env,NODE_ENV:'test',DB_FILE:source,BACKUP_DIR:backups,BACKUP_ENCRYPTION_KEY:'b'.repeat(64)};
+  const made=spawnSync(process.execPath,['scripts/backup.js'],{cwd:root,env,encoding:'utf8'});
+  assert.equal(made.status,0,made.stderr||made.stdout);
+  const file=join(backups,readdirSync(backups).find(x=>x.endsWith('.tmbackup')));
+  assert.equal(readFileSync(file).subarray(0,5).toString(),'TMBK1');
+  const restored=spawnSync(process.execPath,['scripts/restore.js',file],{cwd:root,env:{...env,DB_FILE:target},encoding:'utf8'});
+  assert.equal(restored.status,0,restored.stderr||restored.stdout);
+  const check=new Database(target,{readonly:true});
+  assert.equal(check.prepare('SELECT value FROM private_data').get().value,'private-player-row');
+  check.close();
+  const bytes=Buffer.from(readFileSync(file));bytes[bytes.length-1]^=1;
+  const tampered=join(backups,'tampered.tmbackup');writeFileSync(tampered,bytes,{mode:0o600});
+  const rejected=spawnSync(process.execPath,['scripts/restore.js',tampered],{cwd:root,env:{...env,DB_FILE:target},encoding:'utf8'});
+  assert.notEqual(rejected.status,0);
+  const after=new Database(target,{readonly:true});
+  assert.equal(after.prepare('SELECT value FROM private_data').get().value,'private-player-row');
+  after.close();
+});

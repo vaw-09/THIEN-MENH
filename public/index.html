@@ -16,26 +16,36 @@ small{color:#78949f}
 <main><section><h1>THIÊN MỆNH</h1><p id="status">Đang khai mở tiên đồ…</p><small>Immortal Path · PC / Mobile</small></section></main>
 <script>
 (async()=>{
+  const script=document.currentScript;
+  const nonce=script?.nonce||'';
   const status=document.getElementById('status');
-  if(!('DecompressionStream' in window)){throw new Error('Trình duyệt chưa hỗ trợ giải nén gzip. Hãy cập nhật Chrome, Edge hoặc Safari.');}
-  const root=new URL('./game-v6/',location.href);
-  const parts=await Promise.all(Array.from({length:7},async(_,i)=>{
-    const name='part'+String(i).padStart(2,'0')+'.b64';
-    const response=await fetch(new URL(name,root),{cache:'no-store'});
-    if(!response.ok)throw new Error('Không tải được source '+name+' ('+response.status+').');
-    return (await response.text()).trim();
-  }));
-  const binary=atob(parts.join(''));
-  const bytes=new Uint8Array(binary.length);
-  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
-  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-  const html=await new Response(stream).text();
-  document.open();document.write(html);document.close();
-})().catch(error=>{
-  const status=document.getElementById('status');
-  if(status)status.textContent='Không thể tải game: '+error.message;
-  console.error(error);
-});
+  try{
+    const root=new URL('./game-v7/',location.href);
+    const manifestResponse=await fetch(new URL('manifest.json',root),{cache:'no-store'});
+    if(!manifestResponse.ok)throw new Error('Không đọc được manifest game ('+manifestResponse.status+').');
+    const manifest=await manifestResponse.json();
+    if(manifest.release!=='V7'||!Number.isInteger(manifest.parts)||manifest.parts<1||manifest.parts>32)throw new Error('Manifest game không hợp lệ.');
+    const parts=await Promise.all(Array.from({length:manifest.parts},async(_,i)=>{
+      const name='source-'+String(i).padStart(2,'0')+'.txt';
+      const response=await fetch(new URL(name,root),{cache:'no-store'});
+      if(!response.ok)throw new Error('Không tải được source '+name+' ('+response.status+').');
+      return response.text();
+    }));
+    const html=parts.join('');
+    if(new TextEncoder().encode(html).length!==manifest.source_bytes)throw new Error('Kích thước source không khớp manifest.');
+    if(crypto?.subtle){
+      const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(html));
+      const hex=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+      if(hex!==manifest.sha256)throw new Error('Kiểm tra toàn vẹn source thất bại.');
+    }
+    const safeNonce=String(nonce).replace(/[^A-Za-z0-9+/=_-]/g,'');
+    const gameHtml=html.replace(/<script\b/gi,`<script nonce="${safeNonce}"`);
+    document.open();document.write(gameHtml);document.close();
+  }catch(error){
+    console.error(error);
+    if(status)status.textContent='Không thể tải game: '+error.message;
+  }
+})();
 </script>
 </body>
 </html>

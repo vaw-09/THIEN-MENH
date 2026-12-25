@@ -1,54 +1,77 @@
-# THIÊN MỆNH — AAA production roadmap
+# THIÊN MỆNH — AAA Production Roadmap
 
-## Quality target
+## Current release truth
 
-The target is a high-fidelity third-person xianxia action RPG on PC and mobile. "AAA" is a production target, not a status claim for the current V6 vertical slice.
+V7 is a cross-platform web-game vertical slice and a security/data-integrity upgrade. It is **not yet an AAA game**. The playable scene still uses procedural or blockout-style art where production assets have not been supplied. This roadmap defines the actual production work; it does not label placeholder assets as complete.
 
-## Hero character production
-
-Two distinct hero assets are required. Do not simply recolor one shared mesh.
+## Hero characters
 
 ### Thiên Mệnh — male sword cultivator
-- Distinctive adult male face, sculpted planes, calibrated skin shading, eyelid/lip/cheek deformation.
-- Layered inner robe, outer robe, shoulder/forearm armor, belt, tassels, boots and sword harness.
-- Long dark hair with groom cards or strand-based authoring converted to a mobile-friendly runtime form.
-- Sword-focused animation language: planted footwork, strong torso anticipation, broad weapon arcs and decisive recovery poses.
+- Independent high-poly sculpt and retopologized game mesh; recognizable face and silhouette.
+- Layered inner robe, outer robe, shoulder/forearm armour, belt, ornaments, boots and weapon harness.
+- Hair groom/cards with a PC high-quality setup and mobile-friendly LOD.
+- Facial rig and blendshape set for blink, brows, jaw, phonemes, emotion and hit reactions.
+- A distinct sword combat animation set: idle, locomotion, turn, jump/land, combo chain, heavy attacks, skills, dash, parry, hit reactions, knockdown, death and victory.
 
 ### Nguyệt Ly — female sword immortal
-- Distinct adult female face and a separate facial proportion/shape design.
-- Layered inner dress, outer flowing robe, waist ornaments, sleeves, hair accessories and weapon attachments.
-- Long ponytail/ornamental hair with bone or spring secondary motion.
-- Graceful, precise movement: floating transitions, narrow attack arcs, pivots, aerial follow-through and distinct idle performance.
+- Separate sculpt, face proportions, retopology and silhouette; not a recoloured duplicate of Thiên Mệnh.
+- Layered inner dress, outer robe, long sleeves, waist ornaments, hair accessories, boots and weapon attachments.
+- Dedicated hair and cloth secondary motion with mobile fallback.
+- Independent facial blendshapes, rig controls and emotional poses.
+- Separate graceful combat choreography, timing, transition poses and animation clips.
 
-### Character deliverables
-- Approved concept sheets: front/side/back, facial close-ups, material callouts, color keys and weapon sheets.
-- High-poly sculpt source, retopologized game mesh, clean UVs and LODs.
-- Rigged skeleton with deformation tests, weapon sockets and VFX sockets.
-- PBR maps: Base Color, Normal, ORM (AO/Roughness/Metallic), Emissive and masks as appropriate; 4K desktop hero set and 2K mobile set.
-- Facial morph targets for blinks, brows, jaw, smile/frown, phonemes and emotion poses.
-- Hair/cloth secondary motion with a reduced-cost mobile configuration.
-- Animator-authored or licensed cleaned mocap clips for locomotion, combo chains, heavy attacks, skills, dash, hit reactions, knockdown, death, victory and meditation.
-- Engine-ready GLB/glTF export and approved editable source files.
+### Required exports
+- Editable source files plus approved GLB/glTF runtime exports.
+- Desktop hero textures: 4K Base Color, Normal, ORM and selected masks/emissive maps.
+- Mobile texture fallback: 2K/1K sets, compressed and validated.
+- At least two LODs, consistent scale/orientation, documented sockets and animation clip names.
+- Facial expressions and corrective shapes reviewed in motion, not only in static screenshots.
 
-## World and combat production
-1. Replace prototype ground/trees/rocks with modular environment kits, authored terrain, landmarks and biome-specific lighting.
-2. Build a real spatial world map with coordinates, streaming cells, navigation and world-state.
-3. Give every creature a readable silhouette, skeleton, authored locomotion/attack/hit/death clips and VFX.
-4. Create boss encounters with telegraphs, phases, arena mechanics, reward tables and repeatable QA.
-5. Move inventory, quest state, loot grants and progression to server-authoritative APIs.
-6. Add save versioning, migration, idempotent loot transactions, anti-cheat validation and audit logs.
-7. Profile draw calls, shader cost, texture memory, GPU memory, CPU frame time, network latency and battery consumption.
+## Creatures and boss
+
+- Huyền Lang, Mộc Linh, Thiết Giáp Quy, U Minh Hồ and Phi Thiên Xà each need a unique silhouette, skeleton, materials, locomotion, attack, hit, death and spawn animation.
+- Cửu U Ma Long needs a bespoke large-scale rig, wing/neck/tail deformation, boss telegraphs, multi-phase animation, arena interactions, sound/VFX cues and reward rules.
+- Every enemy needs threat ranges, ability cooldowns, readable attack wind-ups, stagger rules, hit boxes and loot tables authored as data.
+
+## Weapons, equipment and effects
+
+- Unique production meshes for swords, heavy blades, talismans, armour, jewellery and rare relics.
+- Rarity tiers must affect visual language and material treatment, not just UI colour.
+- Server-authoritative inventory, reward roll, equip slot, item stats and loot claim.
+- Combat effects need separate PC/mobile budgets and readability tests; critical attack warnings must remain visible on small screens.
+
+## World and map
+
+- Replace prototype terrain/trees/rocks with modular environment kits, authored landscape, landmarks and biome-specific lighting.
+- Build four art-directed biomes: Cổ Linh Sơn, U Minh Cốc, Long Uyên and Linh Tuyền.
+- Add spatial world map with coordinates, region unlocks, teleport network, quest markers, boss arenas and navigation data.
+- Stream the world in cells with visibility, LOD, occlusion and mobile memory budgets.
+- Quest and dialogue data need server-side progression, idempotent reward claims, migration/versioning and testable story flags.
+
+## Runtime engineering
+
+- Use GLB/glTF as the initial interchange format; add KTX2/Basis texture transcoding, mesh compression and proper runtime asset cache.
+- Animation state machine with layered locomotion/combat, root-motion policy, weapon sockets and animation events.
+- Device profiles: PC high/ultra, mobile high/medium/low; quality scaling for shadows, resolution, particles, post-processing and texture memory.
+- Profile real Android devices, not only desktop browser emulation. Set targets only after representative hardware is selected.
+- Add crash telemetry with privacy filtering, asset loading retries, offline detection and recoverable save transitions.
+
+## Security and live-service engineering
+
+- Keep account sessions, character ownership, inventory, equipment, quest state, rewards and economy server-authoritative.
+- Move combat verification to server-simulated encounters. V7 still accepts a client-reported defeat event with cooldowns and quotas; it cannot prove a legitimate kill or validate aim, damage, movement and skill timing.
+- Add MFA, verified email, password reset with single-use hashed tokens, session/device management and suspicious-login alerting.
+- Use shared Redis-compatible rate-limit/session infrastructure if horizontally scaled.
+- Use daily encrypted backups, offsite copies, restore drills, retention policy, least-privilege access and audited admin actions.
+- Conduct independent penetration test, abuse tests, load test and privacy review before public release.
 
 ## Acceptance gates
-- Visual review of both heroes in neutral light and combat lighting; no placeholder meshes.
-- No broken deformation or penetrations through all required clips.
-- Face tests: blink, speech/jaw, anger, fear, sadness, smile and hit reaction.
-- Desktop textures at target 4K; mobile fallback at target 2K with memory budgets validated.
-- All clips retargeted and cleaned; no foot sliding, weapon drift or severe cloth/hair intersections.
-- Mobile low/mid-tier and desktop reference-device performance test reports attached.
-- Gameplay saves and drops validated server-side, with recovery and exploit tests.
-- Asset licenses, performer releases and source provenance documented.
 
-## Current status
-
-V6 is a prototype/vertical slice. It does not include the production deliverables above. They must be created by character artists, technical artists, riggers, environment artists, VFX artists, sound designers, animators and QA, or supplied as properly licensed assets.
+1. Both heroes pass art review from front/side/back and facial close-up in neutral and combat lighting.
+2. No major skinning defects, cloth/hair intersections, foot sliding or weapon drift through the full animation set.
+3. Desktop and mobile texture/geometry budgets are documented and profiled on target devices.
+4. Every enemy/boss attack has readable telegraph, correct hit validation and tested reward rules.
+5. World map, teleport and quest markers correspond to actual traversable/streamed locations.
+6. Game state and rewards survive reconnect and cannot be altered through client-supplied item stats or progression values.
+7. Backup restore, data migration, authorization, session revocation and security regression tests pass.
+8. Asset provenance, licenses, performer releases and editable source ownership are documented.

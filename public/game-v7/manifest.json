@@ -1,0 +1,13 @@
+{
+  "game": "THIÊN MỆNH",
+  "release": "V7",
+  "format": "gzip+base64",
+  "source": "public/game-v7/part-NN.gz.b64 (concatenate in numeric order)",
+  "parts": 5,
+  "chunk_size_chars": 8000,
+  "compressed_bytes": 24431,
+  "base64_chars": 32576,
+  "source_bytes": 74895,
+  "sha256": "5a9581345f4d5f85466c18bc29d4c0525533fa0db67ebc52b3bbc2e8f6707a28",
+  "loader": "public/index.html"
+}
