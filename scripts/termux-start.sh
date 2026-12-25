@@ -30,7 +30,7 @@ API_PID=$!
 ready=0
 for _ in $(seq 1 30); do
   if ! kill -0 "$API_PID" 2>/dev/null; then echo "API exited. See logs/api.log." >&2; exit 1; fi
-  if node --input-type=module -e "const r=await fetch('http://127.0.0.1:$API_PORT/api/health',{signal:AbortSignal.timeout(800)});if(!r.ok)process.exit(1)" >/dev/null 2>&1; then ready=1; break; fi
+  if node --input-type=module -e "const r=await fetch('http://127.0.0.1:$API_PORT/api/health',{headers:{'x-forwarded-proto':'https'},signal:AbortSignal.timeout(800)});if(!r.ok)process.exit(1)" >/dev/null 2>&1; then ready=1; break; fi
   sleep 1
 done
 if (( ! ready )); then echo "API did not become healthy. See logs/api.log." >&2; exit 1; fi
@@ -45,7 +45,7 @@ for _ in $(seq 1 20); do
 done
 if (( ! ready )); then echo "Simulation did not become healthy. See logs/simulation.log." >&2; exit 1; fi
 echo "Both services are healthy."
-echo "Portal: http://127.0.0.1:$API_PORT"
+if [[ -f .termux-tunnel.env ]]; then source .termux-tunnel.env; echo "Portal: https://$TERMUX_DOMAIN (via VPS reverse tunnel)"; else echo "Portal: http://127.0.0.1:$API_PORT"; fi
 echo "Simulation: ws://127.0.0.1:$SIM_PORT/ws (local only)"
 echo "Logs: logs/api.log and logs/simulation.log"
 echo "Press Ctrl+C to stop both services."
