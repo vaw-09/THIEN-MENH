@@ -1,0 +1,10 @@
+{
+  "game": "THIÊN MỆNH",
+  "release": "V6",
+  "format": "gzip+base64",
+  "original_file": "public/index.html from the V6 package",
+  "original_bytes": 70841,
+  "parts": 7,
+  "loader": "../index.html",
+  "note": "The loader concatenates the ordered parts and decompresses the original HTML source at runtime."
+}
