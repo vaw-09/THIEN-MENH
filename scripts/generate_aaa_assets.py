@@ -122,6 +122,49 @@ def pines():
   for tier in range(4):
    y=h*(.35+tier*.15);r=h*(.3-tier*.045);point(sc,n+'_crown'+str(i)+str(tier),(x,y-r*.5,z),(x,y+r,z),r,COL['moss'])
  return sc
+def world_height(x,z):
+ return (.55*math.sin(x*.17)+.48*math.cos(z*.13)+.24*math.sin((x+z)*.24)
+         +1.35*math.exp(-(((x-16)/9)**2+((z-16)/11)**2))
+         +1.8*math.exp(-(((x-48)/10)**2+((z-48)/9)**2))
+         +1.05*math.exp(-(((x-48)/12)**2+((z-16)/8)**2))
+         -.35*math.exp(-((x-32)/3.4)**2))
+def world_region(asset_id,label,biome,color,grid_x,grid_z):
+ sc=trimesh.Scene();span=32.;n=65
+ axis=np.linspace(-span/2,span/2,n,dtype=np.float32)
+ lx,lz=np.meshgrid(axis,axis)
+ gx=lx+grid_x*span;gz=lz+grid_z*span
+ heights=(.55*np.sin(gx*.17)+.48*np.cos(gz*.13)+.24*np.sin((gx+gz)*.24)
+          +1.35*np.exp(-(((gx-16)/9)**2+((gz-16)/11)**2))
+          +1.8*np.exp(-(((gx-48)/10)**2+((gz-48)/9)**2))
+          +1.05*np.exp(-(((gx-48)/12)**2+((gz-16)/8)**2))
+          -.35*np.exp(-((gx-32)/3.4)**2))
+ verts=np.column_stack((gx.reshape(-1),heights.reshape(-1),gz.reshape(-1)))
+ faces=[]
+ for row in range(n-1):
+  base=row*n
+  for col in range(n-1):
+   i=base+col;faces.extend(([i,i+1,i+n],[i+1,i+n+1,i+n]))
+ terrain=trimesh.Trimesh(vertices=verts,faces=np.asarray(faces,dtype=np.int64),process=False)
+ put(sc,asset_id+'_terrain',terrain,color,.04)
+ if grid_x in (0,1):
+  cube(sc,asset_id+'_river',(32,.02,grid_z*span),(32,.045,2.6),COL['ice'],.1)
+ rng=np.random.default_rng(20261225+grid_x*31+grid_z*17)
+ for i in range(10):
+  x=grid_x*span+float(rng.uniform(-13,13));z=grid_z*span+float(rng.uniform(-13,13));y=world_height(x,z)
+  if biome in ('pine_forest','jade_valley','frost_ridge') and i<7:
+   h=float(rng.uniform(2.8,5.2))
+   rod(sc,asset_id+'_tree_trunk_'+str(i),(x,y,z),(x,y+h*.65,z),.12,COL['bark'])
+   for tier in range(3):
+    r=h*(.26-tier*.045);yy=y+h*(.38+tier*.17)
+    point(sc,asset_id+'_tree_crown_'+str(i)+'_'+str(tier),(x,yy-r*.5,z),(x,yy+r,z),r,COL['moss'])
+  else:
+   scale=float(rng.uniform(.25,.8))
+   ball(sc,asset_id+'_rock_'+str(i),(x,y+scale*.35,z),(scale,scale*.7,scale*1.15),COL['stone'],1)
+ cx=grid_x*span;cz=grid_z*span;cy=world_height(cx,cz)
+ cylinder(sc,asset_id+'_waystone',(cx,cy,cz),(cx,cy+1.4,cz),.22,COL['bronze'],12,.3)
+ sphere(sc,asset_id+'_waystone_core',(cx,cy+1.55,cz),(.24,.24,.24),COL['gold'],1)
+ return sc
+
 def textures(out):
  folder=out/'textures';folder.mkdir(parents=True,exist_ok=True);size=4096
  for name,dark,light,metal,seed in [('jade_silk',(8,39,42),(102,166,143),.12,1776),('abyss_scale',(13,17,28),(126,43,56),.48,9090)]:
@@ -137,12 +180,28 @@ def textures(out):
 def main():
  ap=argparse.ArgumentParser();ap.add_argument('--public-dir',default='public/aaa-assets');a=ap.parse_args();out=Path(a.public_dir);models=out/'models';models.mkdir(parents=True,exist_ok=True)
  specs=[('hero_thien_menh','hero','Thiên Mệnh',hero()),('hero_nguyet_ly','hero','Nguyệt Ly',hero(True)),('weapon_thien_menh_kiem','weapon','Thiên Mệnh Kiếm',sword('thien_menh',(130,177,184),COL['gold'],COL['night'])),('weapon_nguyet_anh_kiem','weapon','Nguyệt Ảnh Kiếm',sword('nguyet_anh',(185,211,225),COL['silver'],COL['violet'])),('creature_huyen_lang','creature','Huyền Lang',wolf()),('creature_lang_vuong','creature','Lang Vương',wolf(True)),('creature_moc_linh','creature','Mộc Linh',moclin()),('creature_thiet_giap_quy','creature','Thiết Giáp Quy',turtle()),('creature_u_minh_ho','creature','U Minh Hồ',fox()),('creature_phi_thien_xa','creature','Phi Thiên Xà',snake()),('boss_cuu_u_ma_long','boss','Cửu U Ma Long',dragon()),('environment_thanh_van_gate','environment','Cổng Thanh Vân Sơn Môn',gate()),('environment_long_uyen_altar','environment','Đàn phong ấn Long Uyên',altar()),('environment_van_hai_pines','environment','Rừng tùng Vân Hải',pines())]
+ world_specs=[
+  ('world_thanh_van','Thanh Vân Sơn','jade_valley',COL['jade'],0,0),
+  ('world_van_hai','Vân Hải Tiên Lâm','pine_forest',COL['moss'],0,1),
+  ('world_u_minh','U Minh Trạch','mist_marsh',COL['violet'],1,1),
+  ('world_huyen_thiet','Huyền Thiết Sơn Mạch','frost_ridge',COL['stone'],2,1),
+  ('world_long_uyen','Long Uyên Cấm Địa','abyss_rift',COL['obsidian'],2,0),
+  ('world_thuong_co','Thượng Cổ Di Tích','ancient_ruins',COL['bronze'],1,0)
+ ]
+ world_map=[]
+ for aid,label,biome,color,gx,gz in world_specs:
+  specs.append((aid,'world_region',label,world_region(aid,label,biome,color,gx,gz)))
+  world_map.append({'asset_id':aid,'label':label,'biome':biome,'grid':[gx,gz],'origin_m':[gx*32,gz*32],'size_m':[32,32],'neighbors':[]})
+ for region in world_map:
+  gx,gz=region['grid']
+  region['neighbors']=[r['asset_id'] for r in world_map if r['asset_id']!=region['asset_id'] and abs(r['grid'][0]-gx)+abs(r['grid'][1]-gz)==1]
+
  catalog=[]
  for aid,cat,label,scene in specs:
   path=models/(aid+'.glb');blob=scene.export(file_type='glb');path.write_bytes(blob);loaded=trimesh.load(path,force='scene')
   if not loaded.geometry:raise RuntimeError('empty GLB '+aid)
   catalog.append({'asset_id':aid,'category':cat,'label':label,'path':'models/'+path.name,'format':'glb','mesh_count':len(loaded.geometry),'triangle_count':sum(len(g.faces) for g in loaded.geometry.values()),'bytes':len(blob),'provenance':'original-procedural-prototype','production_status':'blockout-not-final-sculpt'})
  textures(out)
- (out/'catalog.json').write_text(json.dumps({'game':'THIÊN MỆNH','pack_version':1,'coordinate_system':'Y-up, metres','models':catalog,'texture_sets':[{'id':'jade_silk','resolution':4096,'maps':['basecolor','normal','orm']},{'id':'abyss_scale','resolution':4096,'maps':['basecolor','normal','orm']}]},ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+ (out/'catalog.json').write_text(json.dumps({'game':'THIÊN MỆNH','pack_version':2,'coordinate_system':'Y-up, metres','models':catalog,'world_regions':world_map,'world_streaming_note':'Six adjacent 32m terrain tiles are greybox prototypes; no runtime streaming or production art is claimed.','texture_sets':[{'id':'jade_silk','resolution':4096,'maps':['basecolor','normal','orm']},{'id':'abyss_scale','resolution':4096,'maps':['basecolor','normal','orm']}]},ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
  print(json.dumps({'models':len(catalog),'texture_sets':2,'resolution':4096,'directory':str(out)},ensure_ascii=False))
 if __name__=='__main__':main()

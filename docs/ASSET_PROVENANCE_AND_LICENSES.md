@@ -2,7 +2,7 @@
 
 ## Original procedural asset pack
 
-The generator creates 14 original stylized GLB prototypes under public/aaa-assets/models and two 4096×4096 procedural PBR texture sets. These are preview/blockout assets, not hand-sculpted AAA content.
+The generator creates 14 original stylized character/weapon/creature/landmark GLB proxies, six adjacent 32×32 metre terrain-region tiles (Thanh Vân, Vân Hải, U Minh, Huyền Thiết, Long Uyên and Thượng Cổ), and two 4096×4096 procedural PBR texture sets. The terrain tiles share a global height function and neighbor metadata for a continuous world greybox. These remain preview/blockout assets, not hand-sculpted AAA content or an implemented runtime streaming system.
 
 The binary archive uses:
 - 8-byte TMASSET1 magic and two little-endian uint32 header fields (version and entry count).
@@ -13,6 +13,10 @@ The binary archive uses:
 
 The offsets refer to byte positions in the TPAK archive. They are not process-memory offsets, runtime pointers or cheat offsets.
 
+## World blockout and next production work
+
+The six terrain tiles export as separate GLB chunks with grid, origin, size and neighbor metadata in `catalog.json`. They establish the first world layout and match terrain-edge height samples. They do not include final biome blending, foliage density, paths/navmesh, collision, NPCs, quests, dungeons, weather/audio or runtime world streaming.
+
 ## Third-party sources and licenses
 
 These are acquisition candidates, not assets claimed as already downloaded or bundled.
@@ -22,6 +26,8 @@ These are acquisition candidates, not assets claimed as already downloaded or bu
 | Humanoid rigged base mesh | https://quaternius.com/packs/universalbasecharacters.html | Six male/female base models; animation-friendly topology and humanoid rig; glTF/FBX; page describes average 13k triangles | CC0 |
 | Combat / locomotion animation | https://quaternius.com/packs/universalanimationlibrary2.html | 130+ retargetable animation clips, including melee combos, root-motion and in-place variants | CC0; animation library, not evidence of raw performer mocap |
 | Fantasy outfit parts | https://quaternius.com/packs/modularcharacteroutfitsfantasy.html | 12 modular outfits / 62 parts | CC0 |
+| Fantasy humanoid species | https://quaternius.com/packs/charactersfantasyraces.html | 12 low-poly humanoid player models, five races, male/female variants, texture variations and size/muscularity morph target | CC0; retain the exact kit license file |
+| 4K PBR fabric | https://ambientcg.com/view?id=Fabric004 | Fabric 004 offers 4K PNG PBR maps | CC0 |
 | 4K PBR material | https://ambientcg.com/view?id=Tiles140 | Tiles 140 download options include 4K PBR maps | CC0 |
 | Models, textures, HDRIs | https://polyhaven.com/license | Poly Haven states its models, textures and HDRIs are CC0 and can be used commercially | CC0 |
 
