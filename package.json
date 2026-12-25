@@ -21,6 +21,8 @@
     "termux:install": "bash scripts/termux-install.sh",
     "termux:doctor": "bash scripts/termux-doctor.sh",
     "termux:start": "bash scripts/termux-start.sh",
+    "termux:online": "bash scripts/termux-configure-online.sh",
+    "termux:tunnel": "bash scripts/termux-tunnel.sh",
     "termux:backup": "bash scripts/termux-backup.sh",
     "start:simulation": "node simulation-server.js",
     "dev:simulation": "node --watch simulation-server.js",
