@@ -146,7 +146,7 @@ def world_region(asset_id,label,biome,color,grid_x,grid_z):
    i=base+col;faces.extend(([i,i+1,i+n],[i+1,i+n+1,i+n]))
  terrain=trimesh.Trimesh(vertices=verts,faces=np.asarray(faces,dtype=np.int64),process=False)
  put(sc,asset_id+'_terrain',terrain,color,.04)
- if grid_x in (0,1):
+ if grid_x==1:
   cube(sc,asset_id+'_river',(32,.02,grid_z*span),(32,.045,2.6),COL['ice'],.1)
  rng=np.random.default_rng(20261225+grid_x*31+grid_z*17)
  for i in range(10):
@@ -161,7 +161,7 @@ def world_region(asset_id,label,biome,color,grid_x,grid_z):
    scale=float(rng.uniform(.25,.8))
    ball(sc,asset_id+'_rock_'+str(i),(x,y+scale*.35,z),(scale,scale*.7,scale*1.15),COL['stone'],1)
  cx=grid_x*span;cz=grid_z*span;cy=world_height(cx,cz)
- cylinder(sc,asset_id+'_waystone',(cx,cy,cz),(cx,cy+1.4,cz),.22,COL['bronze'],12,.3)
+ rod(sc,asset_id+'_waystone',(cx,cy,cz),(cx,cy+1.4,cz),.22,COL['bronze'],12)
  sphere(sc,asset_id+'_waystone_core',(cx,cy+1.55,cz),(.24,.24,.24),COL['gold'],1)
  return sc
 
