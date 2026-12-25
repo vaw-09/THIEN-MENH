@@ -11,4 +11,5 @@ backups
 *.log
 tests
 docs
-scripts
+scripts/*
+!scripts/generate_aaa_assets.py
