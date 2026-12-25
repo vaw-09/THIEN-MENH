@@ -1,0 +1,59 @@
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: thien-menh-server:local
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 8787
+      DB_FILE: /app/data/thien-menh.sqlite
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - tm-data:/app/data
+      - tm-backups:/app/backups
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  simulation:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: thien-menh-server:local
+    command: ["node", "simulation-server.js"]
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      NODE_ENV: production
+      SIM_HOST: 0.0.0.0
+      SIM_PORT: 8790
+      SIM_TICK_HZ: 20
+      SIM_MAX_CONNECTIONS: 100
+      DB_FILE: /app/data/thien-menh.sqlite
+    ports:
+      - "127.0.0.1:8790:8790"
+    volumes:
+      - tm-data:/app/data:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8790/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  tm-data:
+  tm-backups:

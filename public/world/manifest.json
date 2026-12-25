@@ -1,0 +1,13 @@
+{
+  "game": "THIÊN MỆNH",
+  "version": 1,
+  "coordinateSystem": "Y-up, metres; region tiles are 32m x 32m",
+  "regions": [
+    {"id":"world_thanh_van","label":"Thanh Vân Sơn","biome":"jade_valley","grid":[0,0],"origin":[0,0],"size":[32,32],"asset":"/aaa-assets/models/world_thanh_van.glb","neighbors":["world_van_hai","world_thuong_co"]},
+    {"id":"world_van_hai","label":"Vân Hải Tiên Lâm","biome":"pine_forest","grid":[0,1],"origin":[0,32],"size":[32,32],"asset":"/aaa-assets/models/world_van_hai.glb","neighbors":["world_thanh_van","world_u_minh"]},
+    {"id":"world_thuong_co","label":"Thượng Cổ Di Tích","biome":"ancient_ruins","grid":[1,0],"origin":[32,0],"size":[32,32],"asset":"/aaa-assets/models/world_thuong_co.glb","neighbors":["world_thanh_van","world_long_uyen","world_u_minh"]},
+    {"id":"world_u_minh","label":"U Minh Trạch","biome":"mist_marsh","grid":[1,1],"origin":[32,32],"size":[32,32],"asset":"/aaa-assets/models/world_u_minh.glb","neighbors":["world_van_hai","world_thuong_co","world_huyen_thiet"]},
+    {"id":"world_long_uyen","label":"Long Uyên Cấm Địa","biome":"abyss_rift","grid":[2,0],"origin":[64,0],"size":[32,32],"asset":"/aaa-assets/models/world_long_uyen.glb","neighbors":["world_thuong_co","world_huyen_thiet"]},
+    {"id":"world_huyen_thiet","label":"Huyền Thiết Sơn Mạch","biome":"frost_ridge","grid":[2,1],"origin":[64,32],"size":[32,32],"asset":"/aaa-assets/models/world_huyen_thiet.glb","neighbors":["world_u_minh","world_long_uyen"]}
+  ]
+}

@@ -1,6 +1,6 @@
 # THIEN-MENH — The Immortal Path
 
-Engineering release V10: Canvas login portal, authenticated lobby, Termux tooling, beta admission, anti-cheat and asset pipeline.
+Engineering release V11: Canvas portal, authenticated lobby, 20 Hz dedicated simulation prototype, region-streaming hooks, adaptive mobile profiles, artist validation and optimized Android build pipeline.
 
 ## Implemented
 
@@ -41,3 +41,23 @@ The home page now includes a responsive HTML Canvas 2D scene, secure login/regis
 ## Android Termux
 
 On Termux, run `pkg update && pkg upgrade`, install Git, clone the repository, then run `bash scripts/termux-install.sh`, `bash scripts/termux-doctor.sh` and `bash scripts/termux-start.sh`. Open `http://127.0.0.1:8787` locally. See `docs/TERMUX.md` for Node LTS, native module build and backup notes. Termux is for local/single-process testing, not a reliable 24/7 public MMO host.
+
+## Real-time simulation prototype
+
+The dedicated WebSocket process is now available as `npm run start:simulation`. It authenticates existing HttpOnly sessions and verifies character ownership against the same SQLite database as the API, runs a 20 Hz server movement tick, validates monotonic input sequence numbers, caps message rates, and only sends snapshots to nearby players. The world is still a bounded 3×2 greybox region prototype; this is not a production MMO cluster. It does not yet persist positions, simulate authoritative multiplayer combat/PvP, use PostgreSQL/Redis, or support multi-region failover.
+
+For local development, run `npm start` and `npm run start:simulation` in two Termux sessions, or use `bash scripts/termux-start.sh` to start both. Production should run both processes in private containers behind a TLS reverse proxy; expose only HTTPS and WSS, never the raw simulation port.
+
+## Streaming and graphics runtime
+
+The game loader now injects the adaptive quality selector, a GLTF region-streaming manager and the MMO WebSocket client with the server CSP nonce. `window.THIEN_MENH_WORLD_STREAM` accepts the active Three.js scene and GLTFLoader; it streams the six manifest regions around the player and unloads distant chunks. The current V7 renderer still needs a final in-engine hookup to its scene, player coordinates and animation controller. The adaptive profiles are available from `window.THIEN_MENH_QUALITY`; existing renderer effects must subscribe to apply them.
+
+Generated GLBs remain procedural greybox/review models, not final sculpted art. See `docs/ARTIST_MOCAP_DELIVERY.md` and `assets/production/README.md` for the high-poly, retopology, face/hair/cloth rig, performer consent, mocap cleanup and export gates. Real artist sculpts and actor performance takes are not fabricated or claimed as complete.
+
+## Android debug APK
+
+The Android workflow now generates a 1K WebP mobile bundle, excluding desktop 4K source textures, then builds and verifies a Capacitor 9.2.1 debug APK. Set the repository Actions variable `TM_ANDROID_SERVER_URL` to the public HTTPS origin (for example your own game domain) to bind the APK to the live portal/API. Without this variable, the artifact is a bundled preview shell and cannot authenticate to a backend that is not running inside the phone. Debug APK is for testing, not a Play Store release; signing/release hardening is a separate release task.
+
+## Production server
+
+Use `docker compose -f ops/compose.yml up --build` after preparing a production `.env`, joining the TLS reverse proxy to the same Docker network and applying `ops/nginx/thien-menh-server-snippet.conf`. The API and simulation share persistent SQLite data for the current prototype. Keep port 8790 private; the proxy forwards only `/ws` to the simulation container.

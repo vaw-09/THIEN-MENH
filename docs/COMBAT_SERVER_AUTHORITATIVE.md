@@ -26,3 +26,14 @@ This is the first authoritative HTTP action layer, not yet a tick-based MMO simu
 - Unknown enemy/skill, out-of-range hit, wrong owner, replayed sequence, early cooldown and expired encounters are rejected.
 - XP and loot are awarded once, only after server victory.
 - Loot claim remains single-use and character-bound.
+
+## Dedicated simulation prototype (V2 addition)
+
+A separate `simulation-server.js` process now provides a first real-time transport prototype:
+- WebSocket upgrade is limited to `/ws`, bounded frames, explicit Origin allowlist and existing HttpOnly session-cookie authentication.
+- The character must belong to the authenticated session owner. Revoked/expired sessions are checked again by the heartbeat and the connection is closed.
+- Movement packets carry sequence + direction only. The server validates sequence progression, normalizes diagonal vectors and calculates displacement on a capped 20 Hz tick; client coordinates are ignored.
+- Server snapshots use a 72 m area-of-interest radius. Idle input expires, connections and messages are bounded, slow consumers are disconnected and the service exposes a small `/healthz` endpoint.
+- The WebSocket client is injected into V7 with the CSP nonce and exposes `window.THIEN_MENH_MMO`. The engine's exact movement/animation callbacks still need to be connected to `move(x,z)`.
+
+Important limits: this is one simulation process with in-memory positions and SQLite-backed session checks. It is not yet an MMO production backend: combat/skills/HP/loot are still on the existing HTTP encounter layer, and there is no PostgreSQL/Redis, multi-worker sharding, durable position recovery, rollback, predictive reconciliation, PvP, matchmaking or stress-tested player cap. Do not publish the raw simulation TCP port; place WSS behind the TLS reverse proxy and upstream game-aware DDoS protection.

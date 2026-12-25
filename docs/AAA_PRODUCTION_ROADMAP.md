@@ -37,3 +37,11 @@ See [AAA_ART_BIBLE.md](./AAA_ART_BIBLE.md) for approved silhouettes, materials, 
 
 ## Combat implementation boundary
 See [COMBAT_SERVER_AUTHORITATIVE.md](./COMBAT_SERVER_AUTHORITATIVE.md). The repository now has an authoritative HTTP encounter/action layer; this is not yet a full dedicated real-time MMO simulation or client-integrated multiplayer launch. PvP, world tick workers, multi-instance state, rollback/reconciliation and load testing remain production milestones.
+
+## V11 implementation note — prototype components added
+
+- simulation-server.js + src/simulation-core.js: independent WebSocket process, existing session/character ownership check, 20 Hz server movement tick, sequence validation, idle timeout and area-of-interest snapshots. It is single-process/in-memory movement only; no persisted positions, distributed workers, collision solver, PvP or authoritative WS combat.
+- public/world/manifest.json + public/runtime/world-stream.js: six adjacent 32 m regions and a GLTF loading/unloading manager. The V7 renderer still needs to supply its live scene, GLTFLoader and player coordinates to the manager.
+- public/runtime/quality.js: hardware-tier selection and adaptive frame-budget profile events. The renderer must subscribe and apply shadow/texture/post-processing tiers.
+- Android workflow: mobile bundle removes the source 4K texture payload and creates 1K WebP/PNG mobile maps, then compiles/verifies a debug APK. Set TM_ANDROID_SERVER_URL as an HTTPS repository Actions variable to target a live backend.
+- Sculpt/mocap: the artist handoff and Blender validator exist; no performer footage, real mocap, professionally sculpted source, final face/hair/cloth rig or animation set has been generated. Those require a licensed artist/actor handoff and review.

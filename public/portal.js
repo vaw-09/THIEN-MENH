@@ -24,8 +24,15 @@ const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream
 const digest=await crypto.subtle.digest('SHA-256',bytes),sha=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');if(sha!==m.sha256)throw Error('Xác minh SHA-256 thất bại.');
 let html=new TextDecoder('utf-8',{fatal:true}).decode(bytes);if(!/<html[\s>]/i.test(html)||!/<body[\s>]/i.test(html))throw Error('Cấu trúc game không hợp lệ.');
 const nonce=document.querySelector('script[nonce]')?.nonce||'';if(!nonce)throw Error('Thiếu nonce bảo mật để nạp thế giới.');
-html=html.replace(/<script\b(?![^>]*\bnonce=)/gi,'<script nonce="'+nonce+'"');const bridge='<script nonce="'+nonce+'" src="/combat-client.js"><\/script>';
-if(/<\/body\s*>/i.test(html))html=html.replace(/<\/body\s*>/i,bridge+'</body>');else html+=bridge;document.open();document.write(html);document.close();
+html=html.replace(/<script\\b(?![^>]*\\bnonce=)/gi,'<script nonce="'+nonce+'"');
+const bootstrap='<script nonce="'+nonce+'">window.THIEN_MENH_SELECTED_CHARACTER_ID='+JSON.stringify(state.selected)+';<\\/script>';
+const runtime=bootstrap+
+'<script nonce="'+nonce+'" src="/runtime/quality.js"><\\/script>'+
+'<script nonce="'+nonce+'" src="/runtime/world-stream.js"><\\/script>'+
+'<script nonce="'+nonce+'" src="/runtime/mmo-client.js"><\\/script>';
+const bridge=runtime+'<script nonce="'+nonce+'" src="/combat-client.js"><\\/script>';
+if(/<\\/body\\s*>/i.test(html))html=html.replace(/<\\/body\\s*>/i,bridge+'</body>');else html+=bridge;
+document.open();document.write(html);document.close();
 }catch(e){note('lobby-note',e.message,'error');busy(false)}}
 function canvasScene(){const c=$('sky'),x=c?.getContext('2d',{alpha:false});if(!x)return;const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;let w=0,h=0,dpr=1,last=0,raf=0,seed=9072026;
 const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};let stars=[],embers=[];

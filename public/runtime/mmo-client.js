@@ -1,0 +1,54 @@
+(()=>{'use strict';
+const selected=window.THIEN_MENH_SELECTED_CHARACTER_ID||'';
+const state={status:'idle',socket:null,retry:0,sequence:0,stopped:false,lastSnapshot:null};
+const listeners=new Set();
+function emit(type,payload){const detail={type,payload};for(const fn of listeners){try{fn(detail)}catch(error){console.error(error)}}window.dispatchEvent(new CustomEvent('tm:mmo',{detail}))}
+function endpoint(){
+ const configured=window.THIEN_MENH_CONFIG?.simulationUrl;
+ if(configured)return configured;
+ const local=['localhost','127.0.0.1','::1'].includes(location.hostname);
+ const scheme=location.protocol==='https:'?'wss:':'ws:';
+ if(local)return scheme+'//'+location.hostname+':8790/ws';
+ return scheme+'//'+location.host+'/ws';
+}
+function setStatus(value){state.status=value;const el=document.getElementById('tm-mmo-status');if(el)el.textContent=value;emit('status',value)}
+function connect(){
+ if(state.stopped||!selected||state.socket)return;
+ let url;try{url=new URL(endpoint());url.searchParams.set('characterId',selected)}catch{setStatus('Địa chỉ mô phỏng không hợp lệ');return}
+ setStatus('Đang kết nối tiên giới…');
+ const ws=new WebSocket(url);state.socket=ws;
+ ws.addEventListener('open',()=>{state.retry=0;setStatus('Đã kết nối mô phỏng');emit('open',{url:url.origin})});
+ ws.addEventListener('message',event=>{
+  if(typeof event.data!=='string'||event.data.length>262144)return;
+  let packet;try{packet=JSON.parse(event.data)}catch{return}
+  if(packet.type==='welcome')emit('welcome',packet);
+  else if(packet.type==='snapshot'){state.lastSnapshot=packet;emit('snapshot',packet)}
+  else if(packet.type==='error')emit('error',packet);
+ });
+ ws.addEventListener('close',()=>{
+  if(state.socket===ws)state.socket=null;
+  if(state.stopped)return;
+  setStatus('Mất kết nối · đang thử lại');
+  const delay=Math.min(15000,1000*Math.pow(2,Math.min(4,state.retry++)))+Math.floor(Math.random()*500);
+  setTimeout(connect,delay);
+ });
+ ws.addEventListener('error',()=>setStatus('Kết nối mô phỏng lỗi'));
+}
+function move(x,z){
+ if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>1||Math.abs(z)>1)throw new TypeError('Movement input must be in [-1,1].');
+ if(state.socket?.readyState!==WebSocket.OPEN)return false;
+ state.socket.send(JSON.stringify({type:'move',sequence:++state.sequence,x,z}));return true;
+}
+function close(){state.stopped=true;if(state.socket)state.socket.close(1000,'Client closed');state.socket=null;setStatus('Đã ngắt mô phỏng')}
+const api=Object.freeze({connect,move,close,getStatus:()=>state.status,getSnapshot:()=>state.lastSnapshot,subscribe(fn){if(typeof fn!=='function')throw new TypeError('Listener must be a function');listeners.add(fn);return()=>listeners.delete(fn)}});
+Object.defineProperty(window,'THIEN_MENH_MMO',{value:api,writable:false,configurable:false});
+function mountStatus(){
+ if(document.getElementById('tm-mmo-status'))return;
+ const el=document.createElement('div');el.id='tm-mmo-status';el.setAttribute('role','status');el.setAttribute('aria-live','polite');
+ el.style.cssText='position:fixed;left:12px;top:max(12px,env(safe-area-inset-top));z-index:2147483000;padding:7px 10px;border:1px solid #57716b;border-radius:999px;background:#071522df;color:#c7d7d7;font:11px system-ui,sans-serif;pointer-events:none;backdrop-filter:blur(8px)';
+ document.body.append(el);el.textContent='Đang chuẩn bị kết nối…';
+ if(selected)connect();else setStatus('Chưa chọn nhân vật');
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountStatus,{once:true});else mountStatus();
+window.addEventListener('pagehide',()=>{if(state.socket)state.socket.close(1000,'Page hidden')},{once:true});
+})();

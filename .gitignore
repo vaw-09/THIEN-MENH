@@ -9,3 +9,7 @@ backups/
 *.tmbackup
 *.pre-restore-*
 .DS_Store
+
+# Local build outputs and runtime logs
+/dist/
+/logs/

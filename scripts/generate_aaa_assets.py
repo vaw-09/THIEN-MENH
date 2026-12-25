@@ -147,10 +147,10 @@ def world_region(asset_id,label,biome,color,grid_x,grid_z):
  terrain=trimesh.Trimesh(vertices=verts,faces=np.asarray(faces,dtype=np.int64),process=False)
  put(sc,asset_id+'_terrain',terrain,color,.04)
  if grid_x==1:
-  cube(sc,asset_id+'_river',(32,.02,grid_z*span),(32,.045,2.6),COL['ice'],.1)
+  cube(sc,asset_id+'_river',((grid_x+.5)*span,.02,(grid_z+.5)*span),(32,.045,2.6),COL['ice'],.1)
  rng=np.random.default_rng(20261225+grid_x*31+grid_z*17)
  for i in range(10):
-  x=grid_x*span+float(rng.uniform(-13,13));z=grid_z*span+float(rng.uniform(-13,13));y=world_height(x,z)
+  x=(grid_x+.5)*span+float(rng.uniform(-13,13));z=(grid_z+.5)*span+float(rng.uniform(-13,13));y=world_height(x,z)
   if biome in ('pine_forest','jade_valley','frost_ridge') and i<7:
    h=float(rng.uniform(2.8,5.2))
    rod(sc,asset_id+'_tree_trunk_'+str(i),(x,y,z),(x,y+h*.65,z),.12,COL['bark'])

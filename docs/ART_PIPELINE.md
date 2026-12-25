@@ -79,3 +79,7 @@ For Nguyệt Ly, provide a distinct graceful combat set and timing, not only rec
 - Check hand sockets, weapon grip, foot sliding, cloth clipping, hair collision and facial expressions.
 - Confirm triangle count, draw calls, texture memory, shader compile time and load time on representative low/mid/high mobile devices.
 - Keep an approved source file (e.g. `.blend`) and versioned exports outside the runtime folder.
+
+## V11 artist delivery validator
+
+See ARTIST_MOCAP_DELIVERY.md. The Blender validator at scripts/blender/validate_and_export.py checks required scene collections, armature/bone families, facial shape-key families, hair/cloth group presence, animation action names and GLB export. It cannot judge anatomy, deformation quality, facial performance, motion polish, actor consent or source licensing; human art and production review remain mandatory.

@@ -59,6 +59,7 @@ test('sessions, CSRF, account isolation, server reward and one-time loot', async
   assert.match(html,/<script nonce="[^"]+" defer src="\/portal\.js"><\/script>/);
   const nonce=page.headers.get('content-security-policy')?.match(/script-src[^;]*'nonce-([^']+)'/)?.[1];
   assert.ok(nonce,'CSP nonce must be present on the landing document');
+  assert.match(page.headers.get('content-security-policy')||'',/connect-src[^;]*ws:/,'CSP must allow the development WebSocket endpoint');
   const script=await fetch(origin+'/portal.js');
   assert.equal(script.status,200);
   const source=await script.text();
@@ -66,8 +67,11 @@ test('sessions, CSRF, account isolation, server reward and one-time loot', async
   assert.match(source,/api\/auth\/login/);
   assert.match(source,/api\/auth\/register/);
   assert.match(source,/DecompressionStream\('gzip'\)/);
+  assert.match(source,/runtime\/quality\.js/);
+  assert.match(source,/runtime\/world-stream\.js/);
+  assert.match(source,/runtime\/mmo-client\.js/);
   const sw=await fetch(origin+'/sw.js');
-  assert.match(await sw.text(),/thien-menh-static-v9-portal/);
+  assert.match(await sw.text(),/thien-menh-static-v10-mmo/);
   const betaInitial=await api('/api/beta/status');
   assert.deepEqual(betaInitial.json,{capacity:2,registered:0,remaining:2,full:false});
   const a=await api('/api/auth/register',{method:'POST',body:{username:'alpha_test',password:'A-long-passphrase-2026'}});
