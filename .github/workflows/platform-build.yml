@@ -71,6 +71,32 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
 
+  aaa-assets:
+    name: Generate and verify AAA review asset pack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install 3D asset toolchain
+        run: pip install -r requirements-3d.txt
+      - name: Generate original models and 4K PBR maps
+        run: python scripts/generate_aaa_assets.py
+      - name: Build aligned offset dump and verify every asset
+        run: |
+          python scripts/build_asset_pack.py
+          python scripts/verify_asset_pack.py
+      - name: Upload models, 4K maps, catalog and offset pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: thien-menh-aaa-assets-${{ github.sha }}
+          path: |
+            public/aaa-assets/
+            dist/THIEN_MENH_AAA_ASSETS_V1.tpak
+            dist/THIEN_MENH_AAA_ASSETS_V1.manifest.json
+          retention-days: 30
+
   container:
     name: Build game server container
     if: github.event_name != 'pull_request'

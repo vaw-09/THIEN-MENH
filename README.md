@@ -1,56 +1,34 @@
-# THIÊN MỆNH — The Immortal Path
+# THIEN-MENH — The Immortal Path
 
-**Current release: V8 platform foundation (web loader, PWA shell and combat transport bridge).**
+Engineering release V9: beta admission, anti-cheat telemetry, safe maintenance and asset pipeline.
 
-THIÊN MỆNH is an original Vietnamese-inspired xianxia action RPG project targeting browser, Android and PC. The repository is the source of truth for game code, server code, security controls, production specifications and CI.
+## Implemented
 
-## Current implemented foundation
+- Beta admission is atomically capped at 100 registered accounts by default. GET /api/beta/status publishes capacity and available seats. Existing accounts can still log in when beta registration is full.
+- Anti-cheat telemetry records forged combat payloads, sequence replays and action flooding. Repeated severe signals can trigger a temporary 60-second combat restriction, not an irreversible account ban. Players can review their own events at /api/account/security; admins can inspect /api/admin/anti-cheat.
+- Movement displacement is calculated from server elapsed time and a fixed speed cap; client-provided durationMs cannot grant extra movement.
+- Safe self-healing checks SQLite integrity at startup and performs bounded maintenance every five minutes. It expires stale encounters, prunes expired loot and stale sessions, retains 90 days of anti-cheat events and checkpoints WAL. If integrity check fails, the server refuses to rewrite player data.
+- Run npm run self-heal -- --check for a health check or npm run self-heal for safe cleanup.
+- Run npm run load-test:100 for 100 concurrent virtual-user probes. To test authenticated player reads, supply a protected JSON file containing 100 distinct session-cookie strings through BETA_LOAD_TEST_COOKIES_FILE. Without those cookies, the test probes public health/beta endpoints only; it does not prove 100 concurrent in-game players.
+- CI creates a binary TPAK archive with a unique 4096-byte-aligned offset, length, exclusive end offset and SHA-256 for every model and texture.
+- Original procedural generator creates 14 stylized GLB review proxies and two 4096×4096 procedural PBR texture sets. Open /aaa-assets/preview.html to inspect models.
+- The third-party provenance and license ledger is docs/ASSET_PROVENANCE_AND_LICENSES.md.
 
-- V7 Three.js game payload is stored as gzip+base64 chunks in `public/game-v7/`; `public/index.html` now reads the actual manifest format, decompresses the chunks, checks byte counts and SHA-256, then boots the game.
-- PWA manifest, SVG app icon and service worker cache only static shell/game chunks. API responses, sessions and player data are never cached by the service worker.
-- `public/combat-client.js` exposes `window.THIEN_MENH_COMBAT` for session-aware combat API calls. It uses HttpOnly session cookies and obtains CSRF tokens from the authenticated API; it never stores session tokens in localStorage.
-- Server-authoritative HTTP encounters own enemy/player combat state, action sequence, damage, cooldowns, dodge/parry windows, boss phase, XP and loot. The client submits intent only.
-- Argon2id password hashing, opaque revocable sessions, role checks, ownership checks, CSRF/Origin protection, rate limits, encrypted backup/restore and secret scanning remain in place.
-- GitHub Actions verifies source integrity and security tests, packages the web client, builds an Android debug APK and publishes a server container image.
+## Honest asset status
 
-## Honest production status
+Generated GLBs are original procedural blockout meshes, and the 4K maps are procedural source textures. They are not professional high-poly sculpting, final deformation topology, facial/body rigs, real performer mocap, final hand-authored surfacing or a streamed AAA open world. Quaternius provides CC0 humanoid base models and CC0 retargetable animation libraries; those external files must be acquired and recorded with exact licenses before integration.
 
-This repository is **not yet an AAA finished game or a production MMO**. The current game payload is a vertical slice. The combat bridge is available, but the existing gameplay UI still needs to be wired to its actions and tested in-browser. HTTP action resolution is not a dedicated server tick simulation. The repository does not contain completed professional hero/creature sculpts, facial rigs, mocap libraries, authored 4K PBR sets or a streamed AAA open world.
+## Generate local art review pack
 
-See:
-- `docs/AAA_ART_BIBLE.md` — hero, creature, weapon, boss and world visual direction.
-- `docs/AAA_PRODUCTION_ROADMAP.md` — asset and world production milestones.
-- `docs/COMBAT_SERVER_AUTHORITATIVE.md` — combat API and multiplayer extension.
-- `docs/DEPLOYMENT_AND_SECURITY.md` — deployment and DDoS design without Cloudflare.
-- `docs/AAA_PRODUCTION_GATES.md` — measurable acceptance gates.
+Requires Python 3.12:
 
-## Local run
+pip install -r requirements-3d.txt
+python scripts/generate_aaa_assets.py
+python scripts/build_asset_pack.py
+python scripts/verify_asset_pack.py
 
-Requires Node.js 26 LTS and build tools for native `argon2` and `better-sqlite3` modules.
+## Beta deployment
 
-```bash
-npm install
-cp .env.example .env
-# Generate a 32-byte backup key and set BACKUP_ENCRYPTION_KEY in .env:
-node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
-npm start
-```
+The application cap is 100 registered accounts, not a guarantee of 100 simultaneous stable players on an unmeasured VPS. Deploy to staging with persistent storage, prepare 100 distinct sessions, run the authenticated load test, then inspect CPU, RAM, disk IOPS, bandwidth, p95 latency, errors and SQLite lock contention. For larger multiplayer service, migrate to PostgreSQL/Redis and dedicated simulation workers.
 
-Open `http://localhost:8787`. Health endpoint: `/api/health`.
-
-## Tests
-
-```bash
-npm run security:scan
-npm run verify:game
-npm test
-npm audit --audit-level=high
-```
-
-Enable local Git hooks with `git config core.hooksPath .githooks`.
-
-## Deployment
-
-GitHub Actions and GHCR are build/release infrastructure, not a 24/7 game host. Deploy the container to a Linux VPS or managed container service with persistent storage and a provider that offers upstream network DDoS mitigation. No Cloudflare integration is used. SQLite remains single-process only; move to PostgreSQL and Redis before multi-instance service or a large MMO launch.
-
-Never commit secrets, player data, session tokens, backups or signing keys.
+No Cloudflare integration is used.

@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Original stylized proxy assets and 4K procedural PBR maps for THIEN-MENH.
+These are blockout prototypes, not claims of finished AAA sculpt/mocap."""
+import argparse,json,math
+from pathlib import Path
+import numpy as np
+from PIL import Image,ImageDraw,ImageOps
+import trimesh
+from trimesh.visual.material import PBRMaterial
+
+COL={'jade':(28,104,92),'night':(12,31,48),'gold':(190,145,65),'silver':(176,197,211),'skin':(184,132,101),'obsidian':(30,31,43),'red':(125,31,48),'moss':(62,100,59),'bark':(82,55,37),'stone':(91,105,112),'violet':(88,65,130),'ice':(91,180,192),'bronze':(111,82,49),'bone':(205,190,157)}
+def mat(name,c,metal=0,rough=.72):
+ return PBRMaterial(name=name,baseColorFactor=[v/255 for v in c]+[1],metallicFactor=metal,roughnessFactor=rough)
+def put(sc,n,m,c,metal=0):
+ m.visual=trimesh.visual.TextureVisuals(material=mat(n,c,metal));sc.add_geometry(m,geom_name=n,node_name=n)
+def ball(sc,n,p,s,c,sub=2):
+ m=trimesh.creation.icosphere(subdivisions=sub);m.apply_scale(s);m.apply_translation(p);put(sc,n,m,c)
+def cube(sc,n,p,s,c,metal=0):
+ m=trimesh.creation.box(extents=s);m.apply_translation(p);put(sc,n,m,c,metal)
+def rod(sc,n,a,b,r,c,sections=14):
+ a=np.array(a,float);b=np.array(b,float);v=b-a;m=trimesh.creation.cylinder(radius=r,height=max(np.linalg.norm(v),.001),sections=sections);m.apply_transform(trimesh.geometry.align_vectors([0,0,1],v));m.apply_translation((a+b)/2);put(sc,n,m,c)
+def point(sc,n,a,b,r,c):
+ a=np.array(a,float);b=np.array(b,float);v=b-a;m=trimesh.creation.cone(radius=r,height=max(np.linalg.norm(v),.001),sections=12);m.apply_transform(trimesh.geometry.align_vectors([0,0,1],v));m.apply_translation((a+b)/2);put(sc,n,m,c)
+def taper(sc,n,y0,y1,r0,r1,c):
+ v=[];f=[];N=28
+ for y,r in [(y0,r0),(y1,r1)]:
+  for i in range(N):
+   a=math.tau*i/N;v.append([r*math.cos(a),y,r*math.sin(a)])
+ for i in range(N):
+  j=(i+1)%N;f.extend([[i,j,N+j],[i,N+j,N+i]])
+ f.extend([list(range(N-1,-1,-1)),list(range(N,2*N))])
+ put(sc,n,trimesh.Trimesh(vertices=v,faces=f),c)
+def tri(sc,n,p,c):
+ m=trimesh.Trimesh(vertices=np.array(p,float),faces=[[0,1,2]],process=False);m.fix_normals();put(sc,n,m,c)
+def chain(sc,n,pts,r,c):
+ for i in range(len(pts)-1):rod(sc,n+str(i),pts[i],pts[i+1],r,c)
+def hero(female=False):
+ n='nguyet_ly' if female else 'thien_menh';sc=trimesh.Scene();robe=(47,54,82) if female else COL['night'];trim=COL['silver'] if female else COL['jade'];hair=(23,31,48) if female else (16,19,27)
+ taper(sc,n+'_robe',.25,1.62,.54,.29,robe);taper(sc,n+'_inner',.3,1.5,.32,.2,trim)
+ ball(sc,n+'_torso',(0,1.9,0),(.38,.55,.26),robe);cube(sc,n+'_belt',(0,1.48,0),(.72,.11,.34),COL['gold'],.5)
+ ball(sc,n+'_head',(0,2.66,0),(.25,.34,.23),COL['skin']);ball(sc,n+'_hair',(0,2.93,-.02),(.28,.18,.25),hair)
+ for side in [-1,1]:
+  ball(sc,n+'_eye'+str(side),(side*.09,2.7,.2),(.034,.024,.018),COL['gold'],1)
+  ball(sc,n+'_shoulder'+str(side),(side*.42,2.18,0),(.22,.17,.25),COL['gold'],1)
+  rod(sc,n+'_arm'+str(side),(side*.42,2.1,0),(side*.6,1.35,.02),.105,robe)
+  ball(sc,n+'_hand'+str(side),(side*.61,1.27,.04),(.08,.09,.07),COL['skin'],1)
+  rod(sc,n+'_leg'+str(side),(side*.17,.72,0),(side*.17,.16,.04),.105,robe)
+  cube(sc,n+'_boot'+str(side),(side*.17,.09,.1),(.22,.16,.34),COL['bronze'],.3)
+ for i in range(6 if not female else 5):
+  rod(sc,n+'_hairlock'+str(i),(-.12+i*.045,2.96,-.12),(-.14+i*.055,1.9,-.26),.03,hair,10)
+ if female:
+  for side in [-1,1]:rod(sc,n+'_ribbon'+str(side),(side*.4,2.0,-.1),(side*.68,1.1,-.28),.018,COL['gold'],8)
+ else:cube(sc,n+'_back_sheath',(0,1.95,-.38),(.18,.8,.13),COL['bronze'],.5)
+ return sc
+def sword(n,blade,guard,grip):
+ sc=trimesh.Scene();cube(sc,n+'_blade',(0,1.04,0),(.1,1.55,.035),blade,.65);point(sc,n+'_tip',(0,1.82,0),(0,2.02,0),.07,blade);cube(sc,n+'_guard',(0,.25,0),(.43,.07,.12),guard,.7);rod(sc,n+'_grip',(0,.2,0),(0,-.28,0),.055,grip);ball(sc,n+'_pommel',(0,-.34,0),(.09,.09,.09),guard,1);return sc
+def wolf(alpha=False):
+ n='lang_vuong' if alpha else 'huyen_lang';fur=COL['obsidian'] if alpha else (49,57,65);glow=COL['red'] if alpha else COL['ice'];sc=trimesh.Scene()
+ ball(sc,n+'_body',(0,1,0),(.48,.45,.95),fur);ball(sc,n+'_chest',(0,1.15,.62),(.42,.4,.38),COL['night']);ball(sc,n+'_head',(0,1.55,.82),(.32,.3,.35),fur);point(sc,n+'_snout',(0,1.48,1.03),(0,1.39,1.36),.19,COL['stone'])
+ for side in [-1,1]:
+  point(sc,n+'_ear'+str(side),(side*.19,1.72,.76),(side*.29,2.18,.73),.13,fur);ball(sc,n+'_eye'+str(side),(side*.17,1.59,1.1),(.055,.05,.035),glow,1)
+  rod(sc,n+'_front'+str(side),(side*.3,.95,.52),(side*.32,.18,.72),.12,fur);rod(sc,n+'_rear'+str(side),(side*.31,.94,-.52),(side*.32,.18,-.7),.15,fur)
+ chain(sc,n+'_tail',[(0,1.1,-.82),(0,1.35,-1.18),(.08,1.55,-1.5),(.15,1.72,-1.74)],.11,fur)
+ if alpha:
+  for side in [-1,1]:point(sc,n+'_crown'+str(side),(side*.17,1.72,.6),(side*.32,2.22,.48),.1,COL['gold'])
+  ball(sc,n+'_mane',(0,1.35,.3),(.5,.48,.5),COL['red'])
+ return sc
+def moclin():
+ sc=trimesh.Scene();n='moc_linh';rod(sc,n+'_trunk',(0,.2,0),(0,2.2,0),.28,COL['bark']);ball(sc,n+'_core',(0,1.45,.12),(.22,.26,.17),COL['gold'])
+ for i,s in enumerate([-1,1]):
+  chain(sc,n+'_arm'+str(i),[(0,1.65,0),(s*.42,1.82,.02),(s*.72,2.12,0)],.13,COL['bark']);point(sc,n+'_branch'+str(i),(s*.55,2.02,0),(s*.82,2.5,.02),.13,COL['moss']);chain(sc,n+'_root'+str(i),[(0,.35,0),(s*.35,.18,.1),(s*.72,.06,.32)],.12,COL['bark'])
+ for i in range(4):point(sc,n+'_crown'+str(i),((i-1.5)*.13,2.1,0),((i-1.5)*.24,2.65+(i%2)*.18,0),.09,COL['moss'])
+ return sc
+def turtle():
+ sc=trimesh.Scene();n='thiet_giap_quy';ball(sc,n+'_body',(0,.55,0),(.72,.42,.9),COL['moss']);ball(sc,n+'_shell',(0,1,0),(.82,.57,.88),COL['bronze']);ball(sc,n+'_shellcore',(0,1.13,0),(.63,.4,.68),COL['stone']);ball(sc,n+'_head',(0,.72,.9),(.32,.25,.4),COL['stone'])
+ for i in range(8):
+  a=i*math.tau/8;cube(sc,n+'_plate'+str(i),(math.cos(a)*.55,1.16,math.sin(a)*.55),(.26,.22,.34),COL['gold'],.4)
+ for side in [-1,1]:rod(sc,n+'_leg'+str(side),(side*.52,.55,.47),(side*.63,.12,.54),.2,COL['moss'])
+ return sc
+def fox():
+ sc=trimesh.Scene();n='u_minh_ho';ball(sc,n+'_body',(0,1,0),(.34,.36,.78),COL['obsidian']);ball(sc,n+'_head',(0,1.43,.66),(.27,.25,.28),COL['obsidian'])
+ for side in [-1,1]:point(sc,n+'_ear'+str(side),(side*.14,1.57,.62),(side*.23,1.96,.58),.09,COL['violet'])
+ for i in range(7):
+  x=(i-3)*.15;pts=[(x*.3,1,-.55),(x*.65,1.38,-1.05),(x,1.75+(i%2)*.13,-1.55)];chain(sc,n+'_tail'+str(i),pts,.055,COL['violet'] if i%2 else COL['ice']);ball(sc,n+'_flame'+str(i),pts[-1],(.09,.13,.09),COL['ice'],1)
+ return sc
+def snake():
+ sc=trimesh.Scene();n='phi_thien_xa';pts=[]
+ for i in range(18):
+  t=i/17;pts.append((math.sin(t*math.pi*3)*.48,1+math.sin(t*math.pi*2)*.35,t*3-1.5));ball(sc,n+'_seg'+str(i),pts[-1],(.17*(1-i/25),.16*(1-i/25),.19),COL['jade'],1)
+ ball(sc,n+'_head',pts[0],(.26,.23,.3),COL['bone'])
+ for side in [-1,1]:
+  point(sc,n+'_horn'+str(side),(side*.15,1.2,-1.48),(side*.28,1.56,-1.4),.08,COL['gold']);tri(sc,n+'_fin'+str(side),[(side*.12,1.2,-.45),(side*.78,1.7,-.15),(side*.2,.8,0)],COL['silver'])
+ return sc
+def dragon():
+ sc=trimesh.Scene();n='cuu_u_ma_long';body=[]
+ for i in range(18):
+  t=i/17;p=(math.sin(t*math.pi*2)*.65,1.35+math.sin(t*math.pi*3)*.30,t*5-2.4);body.append(p);ball(sc,n+'_body'+str(i),p,(.30*(1-.35*t),.31*(1-.3*t),.36),COL['obsidian'],2)
+  if i%3==0:ball(sc,n+'_ridge'+str(i),(p[0],p[1]+.28,p[2]),(.12,.13,.18),COL['red'],1)
+ h=body[0];ball(sc,n+'_skull',(h[0],h[1]+.02,h[2]+.32),(.42,.36,.47),COL['bronze'])
+ for side in [-1,1]:
+  point(sc,n+'_horn'+str(side),(h[0]+side*.22,h[1]+.26,h[2]+.25),(h[0]+side*.5,h[1]+.68,h[2]+.05),.12,COL['bone']);ball(sc,n+'_eye'+str(side),(h[0]+side*.28,h[1]+.1,h[2]+.65),(.07,.06,.035),COL['red'],1)
+  for z in [-1.1,1.2]:rod(sc,n+'_leg'+str(side)+str(z),(side*.35,1.35,z),(side*.65,.62,z+.18),.16,COL['bronze'])
+  tri(sc,n+'_wing'+str(side),[(side*.22,1.75,-.1),(side*1.75,2.35,-.7),(side*.7,1.18,.4)],COL['red'])
+ return sc
+def gate():
+ sc=trimesh.Scene();n='thanh_van_gate';cube(sc,n+'_foundation',(0,.12,0),(5,.25,1.4),COL['stone'])
+ for s in [-1,1]:
+  cube(sc,n+'_pillar'+str(s),(s*1.75,1.65,0),(.35,3.1,.35),COL['bronze'],.4);cube(sc,n+'_base'+str(s),(s*1.75,.38,0),(.75,.45,.75),COL['stone'])
+ cube(sc,n+'_lintel',(0,3.15,0),(4,.4,.5),COL['night']);taper(sc,n+'_roof',3.3,3.68,2.45,1.8,COL['jade']);cube(sc,n+'_sign',(0,2.7,.29),(1.25,.55,.08),COL['gold'],.6)
+ for x in [-1,0,1]:cube(sc,n+'_step'+str(x),(x*.9,.28,.9),(.85,.15,.7),COL['stone'])
+ return sc
+def altar():
+ sc=trimesh.Scene();n='long_uyen_altar';rod(sc,n+'_ring',(0,.05,0),(0,.22,0),4.5,COL['obsidian'],64)
+ for i in range(12):
+  a=math.tau*i/12;x,z=math.cos(a)*3.6,math.sin(a)*3.6;cube(sc,n+'_pillar'+str(i),(x,1.2,z),(.35,2.4,.35),COL['bronze'],.4);point(sc,n+'_spire'+str(i),(x,2.4,z),(x,3.15+(i%3)*.35,z),.2,COL['red'])
+ rod(sc,n+'_seal',(0,.25,0),(0,.45,0),1.35,COL['gold'],48);return sc
+def pines():
+ sc=trimesh.Scene();n='van_hai_pines'
+ for i in range(9):
+  x=(i%3-1)*2.1;z=(i//3-1)*2.1;h=3+(i%4)*.6;rod(sc,n+'_trunk'+str(i),(x,0,z),(x,h*.65,z),.13,COL['bark'])
+  for tier in range(4):
+   y=h*(.35+tier*.15);r=h*(.3-tier*.045);point(sc,n+'_crown'+str(i)+str(tier),(x,y-r*.5,z),(x,y+r,z),r,COL['moss'])
+ return sc
+def textures(out):
+ folder=out/'textures';folder.mkdir(parents=True,exist_ok=True);size=4096
+ for name,dark,light,metal,seed in [('jade_silk',(8,39,42),(102,166,143),.12,1776),('abyss_scale',(13,17,28),(126,43,56),.48,9090)]:
+  noise=Image.effect_noise((1024,1024),38).resize((size,size),Image.Resampling.LANCZOS);base=ImageOps.colorize(noise,black=dark,white=light).convert('RGB');draw=ImageDraw.Draw(base);step=96 if name=='jade_silk' else 72
+  for y in range(0,size,step):draw.line((0,y,size,y),fill=tuple(int(v*.82) for v in light),width=2)
+  for x in range(0,size,step):draw.line((x,0,x,size),fill=tuple(int(v*.72) for v in light),width=2)
+  base.save(folder/(name+'_basecolor_4k.png'),optimize=True)
+  h=np.asarray(noise.resize((1024,1024)),dtype=np.float32)/255.;gy,gx=np.gradient(h);nx=np.clip(128-gx*700,0,255).astype('uint8');ny=np.clip(128-gy*700,0,255).astype('uint8');nz=np.full_like(nx,245)
+  norm=Image.merge('RGB',(Image.fromarray(nx).resize((size,size)),Image.fromarray(ny).resize((size,size)),Image.fromarray(nz).resize((size,size))));norm.save(folder/(name+'_normal_4k.png'),optimize=True)
+  ao=Image.effect_noise((1024,1024),10).resize((size,size),Image.Resampling.LANCZOS).point(lambda p:max(150,min(255,int(p*.28+180))))
+  rough=Image.effect_noise((1024,1024),18).resize((size,size),Image.Resampling.LANCZOS).point(lambda p:max(70,min(245,int(p*.42+130))))
+  metal_img=Image.new('L',(size,size),int(metal*255));Image.merge('RGB',(ao,rough,metal_img)).save(folder/(name+'_orm_4k.png'),optimize=True)
+def main():
+ ap=argparse.ArgumentParser();ap.add_argument('--public-dir',default='public/aaa-assets');a=ap.parse_args();out=Path(a.public_dir);models=out/'models';models.mkdir(parents=True,exist_ok=True)
+ specs=[('hero_thien_menh','hero','Thiên Mệnh',hero()),('hero_nguyet_ly','hero','Nguyệt Ly',hero(True)),('weapon_thien_menh_kiem','weapon','Thiên Mệnh Kiếm',sword('thien_menh',(130,177,184),COL['gold'],COL['night'])),('weapon_nguyet_anh_kiem','weapon','Nguyệt Ảnh Kiếm',sword('nguyet_anh',(185,211,225),COL['silver'],COL['violet'])),('creature_huyen_lang','creature','Huyền Lang',wolf()),('creature_lang_vuong','creature','Lang Vương',wolf(True)),('creature_moc_linh','creature','Mộc Linh',moclin()),('creature_thiet_giap_quy','creature','Thiết Giáp Quy',turtle()),('creature_u_minh_ho','creature','U Minh Hồ',fox()),('creature_phi_thien_xa','creature','Phi Thiên Xà',snake()),('boss_cuu_u_ma_long','boss','Cửu U Ma Long',dragon()),('environment_thanh_van_gate','environment','Cổng Thanh Vân Sơn Môn',gate()),('environment_long_uyen_altar','environment','Đàn phong ấn Long Uyên',altar()),('environment_van_hai_pines','environment','Rừng tùng Vân Hải',pines())]
+ catalog=[]
+ for aid,cat,label,scene in specs:
+  path=models/(aid+'.glb');blob=scene.export(file_type='glb');path.write_bytes(blob);loaded=trimesh.load(path,force='scene')
+  if not loaded.geometry:raise RuntimeError('empty GLB '+aid)
+  catalog.append({'asset_id':aid,'category':cat,'label':label,'path':'models/'+path.name,'format':'glb','mesh_count':len(loaded.geometry),'triangle_count':sum(len(g.faces) for g in loaded.geometry.values()),'bytes':len(blob),'provenance':'original-procedural-prototype','production_status':'blockout-not-final-sculpt'})
+ textures(out)
+ (out/'catalog.json').write_text(json.dumps({'game':'THIÊN MỆNH','pack_version':1,'coordinate_system':'Y-up, metres','models':catalog,'texture_sets':[{'id':'jade_silk','resolution':4096,'maps':['basecolor','normal','orm']},{'id':'abyss_scale','resolution':4096,'maps':['basecolor','normal','orm']}]},ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+ print(json.dumps({'models':len(catalog),'texture_sets':2,'resolution':4096,'directory':str(out)},ensure_ascii=False))
+if __name__=='__main__':main()
