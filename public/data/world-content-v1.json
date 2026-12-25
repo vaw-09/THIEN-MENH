@@ -1,0 +1,226 @@
+{
+  "game": "THIÊN MỆNH",
+  "version": 1,
+  "contentStatus": "design-catalogue-not-yet-server-authoritative",
+  "regions": [
+    {
+      "id": "world_thanh_van",
+      "name": "Thanh Vân Sơn",
+      "biome": "Tiên môn · thung lũng ngọc",
+      "recommendedRealm": "Luyện Khí",
+      "boss": "Thanh Vân Hộ Sơn",
+      "enemies": [
+        "Huyền Lang",
+        "Mộc Linh"
+      ],
+      "npcs": [
+        "Chưởng môn Tĩnh Hư",
+        "Linh Dược Đồng"
+      ],
+      "quests": [
+        "Nhập môn Thanh Vân",
+        "Thu thập Linh Thảo"
+      ]
+    },
+    {
+      "id": "world_van_hai",
+      "name": "Vân Hải Tiên Lâm",
+      "biome": "Rừng tùng · biển mây",
+      "recommendedRealm": "Trúc Cơ",
+      "boss": "Phi Thiên Xà Vương",
+      "enemies": [
+        "Phi Thiên Xà",
+        "Linh Hồ"
+      ],
+      "npcs": [
+        "Thợ săn Bạch Tùng"
+      ],
+      "quests": [
+        "Trừ yêu trong tiên lâm",
+        "Tìm kiếm cổ phù"
+      ]
+    },
+    {
+      "id": "world_thuong_co",
+      "name": "Thượng Cổ Di Tích",
+      "biome": "Phế tích · trận văn",
+      "recommendedRealm": "Kim Đan",
+      "boss": "Cổ Thành Chi Chủ",
+      "enemies": [
+        "Thạch Khôi",
+        "Cổ Linh Vệ"
+      ],
+      "npcs": [
+        "Tàn Hồn Cổ Tu"
+      ],
+      "quests": [
+        "Giải trận Thượng Cổ",
+        "Tìm mảnh kiếm phổ"
+      ]
+    },
+    {
+      "id": "world_u_minh",
+      "name": "U Minh Trạch",
+      "biome": "Đầm sương · u quang",
+      "recommendedRealm": "Nguyên Anh",
+      "boss": "U Minh Hồ Quân",
+      "enemies": [
+        "U Minh Hồ",
+        "Mộc Linh Dị Hóa"
+      ],
+      "npcs": [
+        "Dẫn Hồn Sứ"
+      ],
+      "quests": [
+        "Phong ấn u tuyền",
+        "Thu thập hồn đăng"
+      ]
+    },
+    {
+      "id": "world_long_uyen",
+      "name": "Long Uyên Cấm Địa",
+      "biome": "Long mạch · vực sâu",
+      "recommendedRealm": "Hóa Thần",
+      "boss": "Cửu U Ma Long",
+      "enemies": [
+        "Long Duệ",
+        "Ma Giao"
+      ],
+      "npcs": [
+        "Long Uyên Thủ Vệ"
+      ],
+      "quests": [
+        "Mở phong ấn Long Uyên",
+        "Thảo phạt Cửu U"
+      ]
+    },
+    {
+      "id": "world_huyen_thiet",
+      "name": "Huyền Thiết Sơn Mạch",
+      "biome": "Núi băng · mỏ linh thiết",
+      "recommendedRealm": "Luyện Hư",
+      "boss": "Thiết Giáp Sơn Quân",
+      "enemies": [
+        "Thiết Giáp Quy",
+        "Khoáng Linh"
+      ],
+      "npcs": [
+        "Luyện Khí Sư Mặc Huyền"
+      ],
+      "quests": [
+        "Khai thác Huyền Thiết",
+        "Rèn kiếm bản mệnh"
+      ]
+    }
+  ],
+  "swordSkills": [
+    {
+      "id": "sword_qi",
+      "name": "Kiếm Khí Quyết",
+      "type": "basic",
+      "cost": 0,
+      "cooldown": 0.5,
+      "description": "Đòn kiếm khí cơ bản."
+    },
+    {
+      "id": "moonlight_arc",
+      "name": "Nguyệt Ảnh Trảm",
+      "type": "aoe",
+      "cost": 28,
+      "cooldown": 3.1,
+      "description": "Vung kiếm thành cung nguyệt quang."
+    },
+    {
+      "id": "sword_formation",
+      "name": "Vạn Kiếm Quy Tông",
+      "type": "ultimate",
+      "cost": 38,
+      "cooldown": 7,
+      "description": "Triệu hồi kiếm trận quanh tu sĩ."
+    },
+    {
+      "id": "dragon_shadow",
+      "name": "Cửu U Long Ảnh",
+      "type": "ultimate",
+      "cost": 55,
+      "cooldown": 12,
+      "description": "Long ảnh kiếm ý bộc phát."
+    }
+  ],
+  "pets": [
+    {
+      "id": "pet_linh_ho",
+      "name": "Linh Hồ Tuyết Ảnh",
+      "role": "pet",
+      "rarity": "rare"
+    },
+    {
+      "id": "pet_moc_linh",
+      "name": "Mộc Linh Cổ Thụ",
+      "role": "pet",
+      "rarity": "epic"
+    },
+    {
+      "id": "pet_kiem_linh",
+      "name": "Kiếm Linh Thanh Loan",
+      "role": "pet",
+      "rarity": "legendary"
+    }
+  ],
+  "mounts": [
+    {
+      "id": "mount_van_long",
+      "name": "Vân Long",
+      "rarity": "legendary",
+      "travelBonus": 0.18
+    },
+    {
+      "id": "mount_hac_ky",
+      "name": "Hắc Kỳ Lân",
+      "rarity": "mythic",
+      "travelBonus": 0.2
+    },
+    {
+      "id": "mount_phuong_hoang",
+      "name": "Cửu Thiên Phượng Hoàng",
+      "rarity": "mythic",
+      "travelBonus": 0.2
+    }
+  ],
+  "shopCategories": [
+    "Kiếm",
+    "Pháp bảo",
+    "Y phục",
+    "Linh dược",
+    "Pet",
+    "Tọa kỵ",
+    "Nguyên liệu"
+  ],
+  "events": [
+    {
+      "id": "daily_bounty",
+      "name": "Trừ Ma Hằng Ngày",
+      "schedule": "daily",
+      "status": "planned"
+    },
+    {
+      "id": "sect_war",
+      "name": "Tiên Môn Đại Chiến",
+      "schedule": "weekly",
+      "status": "planned"
+    },
+    {
+      "id": "dragon_raid",
+      "name": "Long Uyên Thảo Phạt",
+      "schedule": "weekly",
+      "status": "planned"
+    },
+    {
+      "id": "immortal_tournament",
+      "name": "Tiên Đạo Đại Hội",
+      "schedule": "seasonal",
+      "status": "planned"
+    }
+  ],
+  "note": "Danh mục thiết kế để hiển thị. Shop, nhiệm vụ, phần thưởng, pet ownership, lịch sự kiện và tiền tệ cần server-authoritative trước khi phát hành hoặc bán."
+}
