@@ -37,6 +37,8 @@ check "V7 renderer patcher syntax" node --check public/runtime/v7-patcher.js
 check "Renderer bridge syntax" node --check public/runtime/renderer-bridge.js
 check "Canvas content HUD syntax" node --check public/runtime/content-hud.js
 check "World content JSON syntax" node --input-type=module -e "import fs from 'node:fs';JSON.parse(fs.readFileSync('public/data/world-content-v1.json','utf8'))"
+check "Termux online setup shell syntax" bash -n scripts/termux-configure-online.sh
+check "Termux reverse tunnel shell syntax" bash -n scripts/termux-tunnel.sh
 check "Secret scan" npm run security:scan
 check "Game source integrity" npm run verify:game
 if [[ -f data/thien-menh.sqlite ]]; then check "SQLite safe integrity check" npm run self-heal -- --check; else echo "[INFO] Database is created on first API start."; fi
