@@ -40,7 +40,7 @@ The home page now includes a responsive HTML Canvas 2D scene, secure login/regis
 
 ## Android Termux
 
-On Termux, run `pkg update && pkg upgrade`, install Git, clone the repository, then run `bash scripts/termux-install.sh`, `bash scripts/termux-doctor.sh` and `bash scripts/termux-start.sh`. Open `http://127.0.0.1:8787` locally. See `docs/TERMUX.md` for Node LTS, native module build and backup notes. Termux is for local/single-process testing, not a reliable 24/7 public MMO host.
+On Termux, run `pkg update && pkg upgrade`, install Git, clone the repository, then run `bash scripts/termux-install.sh`, `bash scripts/termux-doctor.sh` and `bash scripts/termux-start.sh`. Open `http://127.0.0.1:8787` locally. See `docs/TERMUX.md` for Node LTS, native module build and backup notes. Termux can run the API and simulation prototype for local/private testing. For a public domain, use the documented VPS SSH reverse tunnel in docs/TERMUX.md; the phone itself is still not a reliable 24/7 MMO host.
 
 ## Real-time simulation prototype
 
@@ -50,7 +50,7 @@ For local development, run `npm start` and `npm run start:simulation` in two Ter
 
 ## Streaming and graphics runtime
 
-The game loader now injects the adaptive quality selector, a GLTF region-streaming manager and the MMO WebSocket client with the server CSP nonce. `window.THIEN_MENH_WORLD_STREAM` accepts the active Three.js scene and GLTFLoader; it streams the six manifest regions around the player and unloads distant chunks. The current V7 renderer still needs a final in-engine hookup to its scene, player coordinates and animation controller. The adaptive profiles are available from `window.THIEN_MENH_QUALITY`; existing renderer effects must subscribe to apply them.
+The game loader now injects the adaptive quality selector, a GLTF region-streaming manager and the MMO WebSocket client with the server CSP nonce. `window.THIEN_MENH_WORLD_STREAM` accepts the active Three.js scene and GLTFLoader; it streams the six manifest regions around the player and unloads distant chunks. The V7 patcher now exposes the Three.js scene, player, camera, renderer and GLTFLoader to the bridge. The bridge streams region chunks, sends movement intent, reconciles authoritative snapshots, maintains remote avatar stand-ins and drives AnimationMixer when imported GLBs contain named clips. A Canvas minimap and world-content panel are injected with the CSP nonce. The quality profiles remain device-adaptive.
 
 Generated GLBs remain procedural greybox/review models, not final sculpted art. See `docs/ARTIST_MOCAP_DELIVERY.md` and `assets/production/README.md` for the high-poly, retopology, face/hair/cloth rig, performer consent, mocap cleanup and export gates. Real artist sculpts and actor performance takes are not fabricated or claimed as complete.
 
@@ -73,3 +73,12 @@ The generated GLBs are still detailed procedural review/blockout assets. They ar
 ## Domain and online APK
 
 See [docs/ANDROID_BUILD.md](./docs/ANDROID_BUILD.md) and [ops/nginx/example-game-server.conf](./ops/nginx/example-game-server.conf). Use one controlled HTTPS origin for the web portal and APK; Nginx forwards `/` to the API/web process and `/ws` to the private simulation process. Set `TM_ANDROID_SERVER_URL` in GitHub Actions Variables and rebuild. No real DNS domain or VPS endpoint is hardcoded in this project.
+
+
+## World content catalogue and minimap
+
+`public/data/world-content-v1.json` defines six region identities, bosses, enemy families, NPCs, quest concepts, sword skills, pets, mounts, shop categories and event concepts. `public/runtime/content-hud.js` draws a live Canvas minimap in the upper-left corner and exposes the catalogue panel. These are content definitions and UI, not a claim that the shop, quest rewards, pet ownership or timed events are already implemented as secure server transactions. Those systems must be made authoritative and tested before virtual currency or purchases are enabled.
+
+## Termux public online mode
+
+Run `bash scripts/termux-configure-online.sh` after installation to set the real HTTPS domain and VPS SSH target. On the VPS, configure `ops/nginx/termux-reverse-tunnel.conf`; in one Termux session run `bash scripts/termux-start.sh`, and in another run `bash scripts/termux-tunnel.sh`. DNS points to the VPS public IPv4, not the phone: mobile carrier CGNAT usually prevents inbound access to the handset. The tunnel keeps API and simulation bound to loopback. Do not publish raw ports 8787/8790.
