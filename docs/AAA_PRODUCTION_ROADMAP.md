@@ -30,3 +30,10 @@ This is a production target and acceptance plan, not a claim that the listed art
 The existing V7 repository embeds the V7 HTML game payload and has a Node/SQLite account/game API with Argon2id, revocable server-side sessions, CSRF/Origin checks, ownership checks, server-issued loot records and encrypted backup scripts. The current client/game is a vertical slice, not an AAA open-world release. V7 still lacks fully authoritative real-time combat simulation, production sculpted hero/enemy/boss assets, mocap/animator-authored animation library, full 2K/4K PBR sets, facial blendshape rigs, production world streaming and load-tested MMO infrastructure.
 
 A milestone is only marked complete when its asset/source files exist, automated tests pass, target-device performance is measured and a reproducible build is attached to the release.
+
+
+## Art direction source of truth
+See [AAA_ART_BIBLE.md](./AAA_ART_BIBLE.md) for approved silhouettes, materials, character/creature/boss sheets, macro-map design, PBR targets and sculpt-to-game-mesh pipeline.
+
+## Combat implementation boundary
+See [COMBAT_SERVER_AUTHORITATIVE.md](./COMBAT_SERVER_AUTHORITATIVE.md). The repository now has an authoritative HTTP encounter/action layer; this is not yet a full dedicated real-time MMO simulation or client-integrated multiplayer launch. PvP, world tick workers, multi-instance state, rollback/reconciliation and load testing remain production milestones.

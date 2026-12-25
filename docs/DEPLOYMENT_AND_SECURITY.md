@@ -57,3 +57,17 @@ The workflow .github/workflows/platform-build.yml publishes:
 - ghcr.io/vaw-09/thien-menh-server:<commit> API container image.
 
 Debug APKs are for device testing. A production release needs a signing keystore stored as an encrypted secret/file secret, Play App Signing configuration, versioning, signing verification and a release workflow. The repository must not contain the keystore.
+
+
+## Edge and host hardening checklist (no Cloudflare)
+- Confirm the hosting provider performs upstream L3/L4 mitigation before traffic reaches the VPS and explicitly supports game/UDP filtering if UDP is introduced.
+- For game protocols, prefer protocol-aware game DDoS profiles over assuming a generic web WAF protects a game socket.
+- Keep origin addresses private where the provider architecture allows; restrict origin ingress to protected ingress/gateway addresses.
+- Firewall default-deny; expose only protected HTTPS and the exact game transport ports. Never expose database or management ports.
+- Terminate TLS at the trusted ingress; configure exact trusted proxy hops and exact CORS origins.
+- Enforce connection caps, header/body limits, request/idle timeouts and per-route quotas.
+- WebSocket/UDP must use authenticated session binding, message size/schema checks, sequence numbers, heartbeat deadlines and per-account/per-IP message budgets.
+- Alert on bandwidth saturation, packet drops, connection churn, latency, CPU, memory, queue depth, 4xx/5xx and database lock contention.
+- Run a DDoS incident drill with the hosting provider before public launch.
+
+Application rate limits cannot stop volumetric attacks when the upstream link is saturated. No mitigation provider can promise immunity from every attack; verify scope, capacity, regional coverage and escalation response contract before production.

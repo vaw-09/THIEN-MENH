@@ -41,7 +41,9 @@ db.exec([
   "CREATE TABLE IF NOT EXISTS equipment(character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE, slot TEXT NOT NULL CHECK(slot IN ('weapon','armor','accessory')), item_id TEXT NOT NULL REFERENCES inventory_items(id) ON DELETE CASCADE, PRIMARY KEY(character_id,slot))",
   "CREATE TABLE IF NOT EXISTS enemy_cooldowns(character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE, enemy_id TEXT NOT NULL, last_defeated_at INTEGER NOT NULL, PRIMARY KEY(character_id,enemy_id))",
   "CREATE TABLE IF NOT EXISTS game_event_limits(character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE, window_key TEXT NOT NULL, event_count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(character_id,window_key))",
-  "CREATE TABLE IF NOT EXISTS loot_drops(id TEXT PRIMARY KEY, character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE, item_json TEXT NOT NULL, expires_at INTEGER NOT NULL, claimed_at INTEGER)"
+  "CREATE TABLE IF NOT EXISTS loot_drops(id TEXT PRIMARY KEY, character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE, item_json TEXT NOT NULL, expires_at INTEGER NOT NULL, claimed_at INTEGER)",
+  "CREATE TABLE IF NOT EXISTS combat_encounters(id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE, enemy_id TEXT NOT NULL, state_json TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('active','victory','defeat','expired')), created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS idx_combat_encounters_owner ON combat_encounters(user_id,character_id,status,expires_at)"
 ].join(';'));
 if (!db.pragma('table_info(users)').some(c => c.name === 'role')) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'");
 
@@ -79,10 +81,11 @@ app.use('/api',(req,res,next)=>{
 app.use(express.json({limit:'32kb',strict:true}));
 app.use((req,res,next)=>{ if(req.path.startsWith('/api/')) res.setHeader('Cache-Control','no-store'); next(); });
 
-const apiLimit=rateLimit({windowMs:60000,limit:90,standardHeaders:'draft-7',legacyHeaders:false});
+const apiLimit=rateLimit({windowMs:60000,limit:300,standardHeaders:'draft-7',legacyHeaders:false});
 const authLimit=rateLimit({windowMs:15*60000,limit:8,skipSuccessfulRequests:true,standardHeaders:'draft-7',legacyHeaders:false});
 const registerLimit=rateLimit({windowMs:3600000,limit:4,standardHeaders:'draft-7',legacyHeaders:false});
 const gameLimit=rateLimit({windowMs:60000,limit:35,standardHeaders:'draft-7',legacyHeaders:false});
+const combatLimit=rateLimit({windowMs:60000,limit:120,standardHeaders:'draft-7',legacyHeaders:false});
 app.use('/api',apiLimit);
 
 const usernameSchema=z.string().trim().min(3).max(32).regex(/^[a-zA-Z0-9_.-]+$/);
@@ -101,7 +104,20 @@ const characterSchema=z.object({
   outfit:z.enum(['sect','battle','immortal','shadow']),
   motionStyle:z.enum(['sword','grace','heavy'])
 }).strict();
-const defeatSchema=z.object({characterId:z.string().uuid(),position:z.array(z.number().finite().min(-500).max(500)).length(3).optional()}).strict();
+const encounterStartSchema=z.object({characterId:z.string().uuid(),enemyId:z.string().trim().min(1).max(32)}).strict();
+const combatActionSchema=z.object({
+  sequence:z.number().int().min(1).max(1000000),
+  type:z.enum(['move','attack','skill','dodge','parry']),
+  x:z.number().finite().min(-1).max(1).optional(),
+  z:z.number().finite().min(-1).max(1).optional(),
+  durationMs:z.number().int().min(50).max(250).optional(),
+  skillId:z.enum(['sword_qi','moonlight_arc','sword_formation']).optional()
+}).strict().superRefine((v,ctx)=>{
+  if(v.type==='move'&&(v.x===undefined||v.z===undefined||v.durationMs===undefined))ctx.addIssue({code:'custom',message:'move needs x, z and durationMs'});
+  if(v.type!=='move'&&(v.x!==undefined||v.z!==undefined||v.durationMs!==undefined))ctx.addIssue({code:'custom',message:'movement fields only apply to move'});
+  if(v.type==='skill'&&!v.skillId)ctx.addIssue({code:'custom',message:'skillId is required'});
+  if(v.type!=='skill'&&v.skillId!==undefined)ctx.addIssue({code:'custom',message:'skillId only applies to skill'});
+});
 const equipSchema=z.object({characterId:z.string().uuid(),itemId:z.string().uuid(),slot:z.enum(['weapon','armor','accessory'])}).strict();
 const argonOptions={type:argon2.argon2id,memoryCost:19456,timeCost:2,parallelism:1};
 const dummyHash=await argon2.hash('not-a-real-user-password-for-timing',argonOptions);
@@ -157,6 +173,20 @@ const gear=[
  {name:'Huyền Thiết Trọng Kiếm',slot:'weapon',rarity:'epic',atk:16,hp:0,qi:0,color:0x9c84d6},
  {name:'Vảy Long Hoàng',slot:'accessory',rarity:'legendary',atk:10,hp:25,qi:25,color:0xffce66}
 ];
+const combatProfiles={
+  wolf:{name:'Huyền Lang',hp:110,attack:12,defense:3,range:3.4,intervalMs:1900,xp:35,cooldownMs:8000,drop:1,boss:false},
+  wolf_king:{name:'Lang Vương',hp:780,attack:27,defense:9,range:3.8,intervalMs:1900,xp:180,cooldownMs:3600000,drop:1,boss:true},
+  moclin:{name:'Mộc Linh',hp:135,attack:10,defense:4,range:3.2,intervalMs:2100,xp:42,cooldownMs:10000,drop:.82,boss:false},
+  turtle:{name:'Thiết Giáp Quy',hp:360,attack:17,defense:16,range:3.1,intervalMs:2600,xp:75,cooldownMs:15000,drop:.9,boss:false},
+  fox:{name:'U Minh Hồ',hp:190,attack:18,defense:5,range:3.6,intervalMs:1500,xp:58,cooldownMs:10000,drop:.85,boss:false},
+  snake:{name:'Phi Thiên Xà',hp:260,attack:22,defense:7,range:4.2,intervalMs:1700,xp:82,cooldownMs:14000,drop:.88,boss:false},
+  dragon:{name:'Cửu U Ma Long',hp:2200,attack:42,defense:14,range:5.2,intervalMs:1900,xp:300,cooldownMs:3600000,drop:1,boss:true}
+};
+const combatSkills={
+  sword_qi:{qi:18,cooldownMs:3500,multiplier:1.9,range:6,gender:'male'},
+  moonlight_arc:{qi:22,cooldownMs:3800,multiplier:1.85,range:6,gender:'female'},
+  sword_formation:{qi:48,cooldownMs:14000,multiplier:2.9,range:7,gender:null}
+};
 function rollItem(boss){
   let x=gear[0];
   if(boss)x=gear[4];
@@ -164,6 +194,8 @@ function rollItem(boss){
   return {...x,id:randomUUID()};
 }
 const owned=(cid,uid)=>db.prepare('SELECT id FROM characters WHERE id=? AND user_id=?').get(cid,uid);
+const horizontalDistance=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
+const combatView=(row,st)=>({id:row.id,enemyId:row.enemy_id,status:row.status,sequence:st.sequence,player:st.player,enemy:st.enemy,nextEnemyAttackAt:st.nextEnemyAttackAt,expiresAt:row.expires_at});
 function ensureState(cid,uid){db.prepare('INSERT OR IGNORE INTO game_states(character_id,user_id,updated_at) VALUES(?,?,?)').run(cid,uid,Date.now())}
 function state(cid,uid){
   ensureState(cid,uid);
@@ -268,36 +300,109 @@ app.get('/api/game/state',auth,gameLimit,(req,res)=>{
   if(!owned(cid,req.user.id))return res.status(404).json({error:'Không tìm thấy nhân vật.'});
   res.json({state:state(cid,req.user.id)});
 });
-app.post('/api/game/enemies/:enemyId/defeat',auth,csrf,gameLimit,(req,res)=>{
-  const p=defeatSchema.safeParse(req.body),enemy=enemies[req.params.enemyId];
-  if(!p.success)return res.status(400).json({error:'Sự kiện chiến đấu không hợp lệ.'});
-  if(!enemy)return res.status(400).json({error:'Yêu thú không có trong danh mục máy chủ.'});
+
+app.post('/api/game/encounters',auth,csrf,combatLimit,(req,res)=>{
+  const p=encounterStartSchema.safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:'Dữ liệu mở giao chiến không hợp lệ.'});
+  const profile=combatProfiles[p.data.enemyId];
+  if(!profile)return res.status(400).json({error:'Yêu thú không có trong danh mục máy chủ.'});
   const cid=p.data.characterId,now=Date.now();
   if(!owned(cid,req.user.id))return res.status(404).json({error:'Không tìm thấy nhân vật.'});
-  const result=db.transaction(()=>{
-    ensureState(cid,req.user.id);
-    const prev=db.prepare('SELECT last_defeated_at FROM enemy_cooldowns WHERE character_id=? AND enemy_id=?').get(cid,req.params.enemyId);
-    if(prev&&now-prev.last_defeated_at<enemy.cooldown)return {cooldown:true};
-    if(enemy.boss&&db.prepare('SELECT boss_defeated FROM game_states WHERE character_id=?').get(cid).boss_defeated)return {done:true};
-    const minute='m:'+Math.floor(now/60000),day='d:'+new Date(now).toISOString().slice(0,10);
-    const m=db.prepare('SELECT event_count AS n FROM game_event_limits WHERE character_id=? AND window_key=?').get(cid,minute)?.n||0;
-    const d=db.prepare('SELECT event_count AS n FROM game_event_limits WHERE character_id=? AND window_key=?').get(cid,day)?.n||0;
-    if(m>=10||d>=250)return {limited:true};
-    for(const key of [minute,day])db.prepare('INSERT INTO game_event_limits(character_id,window_key,event_count) VALUES(?,?,1) ON CONFLICT(character_id,window_key) DO UPDATE SET event_count=event_count+1').run(cid,key);
-    db.prepare('INSERT INTO enemy_cooldowns(character_id,enemy_id,last_defeated_at) VALUES(?,?,?) ON CONFLICT(character_id,enemy_id) DO UPDATE SET last_defeated_at=excluded.last_defeated_at').run(cid,req.params.enemyId,now);
-    const s=db.prepare('SELECT xp,realm FROM game_states WHERE character_id=?').get(cid);
-    let xp=s.xp+enemy.xp,realmNo=s.realm;
-    while(xp>=realmNo*100&&realmNo<1000){xp-=realmNo*100;realmNo++}
-    db.prepare('UPDATE game_states SET xp=?,realm=?,kills=kills+1,boss_defeated=CASE WHEN ? THEN 1 ELSE boss_defeated END,updated_at=? WHERE character_id=? AND user_id=?').run(xp,realmNo,enemy.boss?1:0,now,cid,req.user.id);
-    let drop=null;
-    if(Math.random()<enemy.drop){const item=rollItem(enemy.boss),id=randomUUID(),expires=now+3600000;db.prepare('INSERT INTO loot_drops(id,character_id,item_json,expires_at) VALUES(?,?,?,?)').run(id,cid,JSON.stringify(item),expires);drop={id,item,expiresAt:expires}}
-    return {drop};
-  })();
-  if(result.cooldown)return res.status(429).json({error:'Yêu thú này chưa tái xuất.'});
-  if(result.limited)return res.status(429).json({error:'Đã đạt giới hạn nhận thưởng.'});
-  if(result.done)return res.status(409).json({error:'Boss đã được ghi nhận bị đánh bại.'});
-  res.json({drop:result.drop||null,state:state(cid,req.user.id),visualPosition:p.data.position||null});
+  const previous=db.prepare('SELECT last_defeated_at FROM enemy_cooldowns WHERE character_id=? AND enemy_id=?').get(cid,p.data.enemyId);
+  if(previous&&now-previous.last_defeated_at<profile.cooldownMs)return res.status(429).json({error:'Yêu thú này chưa tái xuất.'});
+  const active=db.prepare("SELECT id FROM combat_encounters WHERE character_id=? AND status='active' AND expires_at>? LIMIT 1").get(cid,now);
+  if(active)return res.status(409).json({error:'Nhân vật đang ở trong một giao chiến khác.',encounterId:active.id});
+  const character=db.prepare('SELECT data_json FROM characters WHERE id=? AND user_id=?').get(cid,req.user.id);
+  const heroData=JSON.parse(character.data_json),gs=state(cid,req.user.id),items=Object.values(gs.equipment||{});
+  const attackBonus=items.reduce((n,x)=>n+(Number(x.atk)||0),0),hpBonus=items.reduce((n,x)=>n+(Number(x.hp)||0),0),qiBonus=items.reduce((n,x)=>n+(Number(x.qi)||0),0);
+  const realm=Math.max(1,Number(gs.realm)||1),maxHp=Math.min(1200,160+realm*5+hpBonus),maxQi=Math.min(500,100+realm*2+qiBonus);
+  const st={version:1,sequence:0,lastActionAt:0,startedAt:now,
+    player:{gender:heroData.gender,hp:maxHp,maxHp,qi:maxQi,maxQi,attack:Math.min(500,20+realm*1.5+attackBonus),defense:Math.min(250,6+Math.floor(realm/5)+Math.floor(hpBonus/12)),position:[0,0,0],invulnerableUntil:0,parryUntil:0},
+    enemy:{name:profile.name,hp:profile.hp,maxHp:profile.hp,attack:profile.attack,defense:profile.defense,position:[0,0,2.5],phase:1,staggeredUntil:0},
+    cooldowns:{attack:0,dodge:0,parry:0},nextEnemyAttackAt:now+profile.intervalMs};
+  const id=randomUUID(),expires=now+10*60*1000;
+  db.prepare("INSERT INTO combat_encounters(id,user_id,character_id,enemy_id,state_json,status,created_at,updated_at,expires_at) VALUES(?,?,?,?,?,'active',?,?,?)").run(id,req.user.id,cid,p.data.enemyId,JSON.stringify(st),now,now,expires);
+  res.status(201).json({encounter:combatView({id,enemy_id:p.data.enemyId,status:'active',expires_at:expires},st)});
 });
+app.get('/api/game/encounters/:id',auth,combatLimit,(req,res)=>{
+  const row=db.prepare('SELECT id,user_id,character_id,enemy_id,state_json,status,expires_at FROM combat_encounters WHERE id=? AND user_id=?').get(req.params.id,req.user.id);
+  if(!row)return res.status(404).json({error:'Không tìm thấy giao chiến.'});
+  if(row.status==='active'&&row.expires_at<=Date.now()){
+    db.prepare("UPDATE combat_encounters SET status='expired',updated_at=? WHERE id=? AND status='active'").run(Date.now(),row.id);row.status='expired';
+  }
+  res.json({encounter:combatView(row,JSON.parse(row.state_json))});
+});
+app.post('/api/game/encounters/:id/action',auth,csrf,combatLimit,(req,res)=>{
+  const p=combatActionSchema.safeParse(req.body);
+  if(!p.success)return res.status(400).json({error:'Lệnh chiến đấu không hợp lệ.'});
+  const result=db.transaction(()=>{
+    const row=db.prepare('SELECT id,user_id,character_id,enemy_id,state_json,status,expires_at FROM combat_encounters WHERE id=? AND user_id=?').get(req.params.id,req.user.id);
+    if(!row)return {code:404,error:'Không tìm thấy giao chiến.'};
+    if(row.status!=='active')return {code:409,error:'Giao chiến đã kết thúc.',status:row.status};
+    const now=Date.now();
+    if(row.expires_at<=now){
+      db.prepare("UPDATE combat_encounters SET status='expired',updated_at=? WHERE id=? AND status='active'").run(now,row.id);
+      return {code:410,error:'Giao chiến đã hết hạn.'};
+    }
+    const profile=combatProfiles[row.enemy_id],st=JSON.parse(row.state_json),a=p.data;
+    if(!profile)return {code:400,error:'Cấu hình yêu thú không hợp lệ.'};
+    if(a.sequence!==st.sequence+1)return {code:409,error:'Sai thứ tự lệnh; hãy đồng bộ trạng thái máy chủ.',encounter:combatView(row,st)};
+    if(now-st.lastActionAt<120)return {code:429,error:'Lệnh chiến đấu quá nhanh.'};
+    const distance=horizontalDistance(st.player.position,st.enemy.position);
+    let damage=0,event=null,enemyAction=null;
+    if(a.type==='move'){
+      const len=Math.hypot(a.x,a.z);
+      if(len>0){const step=6.5*(a.durationMs/1000);st.player.position[0]=Math.max(-500,Math.min(500,st.player.position[0]+a.x/len*step));st.player.position[2]=Math.max(-500,Math.min(500,st.player.position[2]+a.z/len*step));}
+      event={type:'move',distance:horizontalDistance(st.player.position,st.enemy.position)};
+    }else if(a.type==='attack'){
+      if(now<st.cooldowns.attack)return {code:429,error:'Đòn đánh thường đang hồi chiêu.'};
+      if(distance>3.6)return {code:409,error:'Mục tiêu nằm ngoài tầm đánh.'};
+      st.cooldowns.attack=now+450;damage=Math.max(1,Math.round(st.player.attack-profile.defense));st.enemy.hp=Math.max(0,st.enemy.hp-damage);event={type:'hit',damage};
+    }else if(a.type==='skill'){
+      const skill=combatSkills[a.skillId];
+      if(!skill)return {code:400,error:'Kỹ năng không tồn tại.'};
+      if(skill.gender&&skill.gender!==st.player.gender)return {code:403,error:'Kỹ năng không thuộc bộ chiêu thức của nhân vật.'};
+      if(now<(st.cooldowns[a.skillId]||0))return {code:429,error:'Kỹ năng đang hồi chiêu.'};
+      if(st.player.qi<skill.qi)return {code:409,error:'Không đủ linh lực.'};
+      if(distance>skill.range)return {code:409,error:'Mục tiêu nằm ngoài tầm kỹ năng.'};
+      st.player.qi-=skill.qi;st.cooldowns[a.skillId]=now+skill.cooldownMs;
+      damage=Math.max(1,Math.round(st.player.attack*skill.multiplier-profile.defense));st.enemy.hp=Math.max(0,st.enemy.hp-damage);event={type:'skill_hit',skillId:a.skillId,damage};
+    }else if(a.type==='dodge'){
+      if(now<st.cooldowns.dodge)return {code:429,error:'Né tránh đang hồi chiêu.'};
+      st.cooldowns.dodge=now+1000;st.player.invulnerableUntil=now+450;
+      const dx=st.player.position[0]-st.enemy.position[0],dz=st.player.position[2]-st.enemy.position[2],len=Math.hypot(dx,dz)||1;
+      st.player.position[0]=Math.max(-500,Math.min(500,st.player.position[0]+dx/len*1.8));st.player.position[2]=Math.max(-500,Math.min(500,st.player.position[2]+dz/len*1.8));
+      event={type:'dodge',invulnerableUntil:st.player.invulnerableUntil};
+    }else if(a.type==='parry'){
+      if(now<st.cooldowns.parry)return {code:429,error:'Đỡ đòn đang hồi chiêu.'};
+      st.cooldowns.parry=now+2200;st.player.parryUntil=now+350;event={type:'parry_ready',parryUntil:st.player.parryUntil};
+    }
+    st.sequence=a.sequence;st.lastActionAt=now;
+    const ratio=st.enemy.hp/st.enemy.maxHp,newPhase=ratio<=.2?3:ratio<=.6?2:1;
+    if(profile.boss&&newPhase!==st.enemy.phase){st.enemy.phase=newPhase;event={type:'boss_phase',phase:newPhase,damage};}
+    let status='active',drop=null;
+    if(st.enemy.hp<=0){
+      status='victory';
+      const base=db.prepare('SELECT xp,realm FROM game_states WHERE character_id=? AND user_id=?').get(row.character_id,req.user.id);
+      let xp=base.xp+profile.xp,realmNo=base.realm;
+      while(xp>=realmNo*100&&realmNo<1000){xp-=realmNo*100;realmNo++;}
+      db.prepare('UPDATE game_states SET xp=?,realm=?,kills=kills+1,boss_defeated=CASE WHEN ? THEN 1 ELSE boss_defeated END,updated_at=? WHERE character_id=? AND user_id=?').run(xp,realmNo,profile.boss?1:0,now,row.character_id,req.user.id);
+      db.prepare('INSERT INTO enemy_cooldowns(character_id,enemy_id,last_defeated_at) VALUES(?,?,?) ON CONFLICT(character_id,enemy_id) DO UPDATE SET last_defeated_at=excluded.last_defeated_at').run(row.character_id,row.enemy_id,now);
+      if(Math.random()<profile.drop){const item=rollItem(profile.boss),dropId=randomUUID(),dropExpires=now+3600000;db.prepare('INSERT INTO loot_drops(id,character_id,item_json,expires_at) VALUES(?,?,?,?)').run(dropId,row.character_id,JSON.stringify(item),dropExpires);drop={id:dropId,item,expiresAt:dropExpires};}
+    }else if(now>=st.nextEnemyAttackAt){
+      const multiplier=st.enemy.phase===3?1.5:st.enemy.phase===2?1.2:1,enemyDamage=Math.max(1,Math.round(profile.attack*multiplier-st.player.defense*.45));
+      if(st.player.parryUntil>=now){enemyAction={type:'parried',damage:0};st.enemy.staggeredUntil=now+900;st.nextEnemyAttackAt=now+profile.intervalMs+900;}
+      else if(st.player.invulnerableUntil>=now){enemyAction={type:'dodged',damage:0};st.nextEnemyAttackAt=now+profile.intervalMs;}
+      else{st.player.hp=Math.max(0,st.player.hp-enemyDamage);enemyAction={type:'enemy_hit',damage:enemyDamage};st.nextEnemyAttackAt=now+profile.intervalMs;if(st.player.hp<=0)status='defeat';}
+    }
+    const updated={...row,status,expires_at:row.expires_at};
+    db.prepare("UPDATE combat_encounters SET state_json=?,status=?,updated_at=? WHERE id=? AND user_id=? AND status='active'").run(JSON.stringify(st),status,now,row.id,req.user.id);
+    return {code:200,characterId:row.character_id,encounter:combatView(updated,st),combatEvent:event,enemyAction,drop};
+  })();
+  if(result.code!==200)return res.status(result.code).json({error:result.error,status:result.status,encounter:result.encounter});
+  res.json({encounter:result.encounter,combatEvent:result.combatEvent,enemyAction:result.enemyAction,drop:result.drop,state:state(result.characterId,req.user.id)});
+});
+app.post('/api/game/enemies/:enemyId/defeat',auth,csrf,gameLimit,(_req,res)=>res.status(410).json({error:'Không nhận sự kiện hạ quái từ client. Hãy mở encounter và gửi action để máy chủ tự xác thực combat.'}));
 app.post('/api/game/loot/:dropId/claim',auth,csrf,gameLimit,(req,res)=>{
   const cid=String(req.body?.characterId||'');
   if(!z.string().uuid().safeParse(cid).success||Object.keys(req.body||{}).some(k=>k!=='characterId'))return res.status(400).json({error:'Yêu cầu nhặt vật phẩm không hợp lệ.'});
@@ -326,4 +431,9 @@ app.post('/api/game/equipment',auth,csrf,gameLimit,(req,res)=>{
   res.json({state:state(p.data.characterId,req.user.id)});
 });
 app.use((err,_req,res,_next)=>{if(!PROD)console.error(err.message);res.status(400).json({error:'Yêu cầu không hợp lệ.'})});
-app.listen(PORT,()=>console.log('THIEN MENH API listening on :' + PORT));
+const httpServer=app.listen(PORT,()=>console.log('THIEN MENH API listening on :' + PORT));
+httpServer.headersTimeout=10000;
+httpServer.requestTimeout=15000;
+httpServer.keepAliveTimeout=5000;
+httpServer.maxRequestsPerSocket=1000;
+
