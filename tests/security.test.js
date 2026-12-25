@@ -72,9 +72,10 @@ test('sessions, CSRF, account isolation, server reward and one-time loot', async
   assert.match(source,/runtime\/world-stream\.js/);
   assert.match(source,/runtime\/mmo-client\.js/);
   assert.match(source,/runtime\/renderer-bridge\.js/);
+  assert.match(source,/runtime\/content-hud\.js/);
   assert.match(source,/THIEN_MENH_PATCH_V7_SOURCE/);
   const sw=await fetch(origin+'/sw.js');
-  assert.match(await sw.text(),/thien-menh-static-v11-renderer/);
+  assert.match(await sw.text(),/thien-menh-static-v12-content-hud/);
   const betaInitial=await api('/api/beta/status');
   assert.deepEqual(betaInitial.json,{capacity:2,registered:0,remaining:2,full:false});
   const a=await api('/api/auth/register',{method:'POST',body:{username:'alpha_test',password:'A-long-passphrase-2026'}});
