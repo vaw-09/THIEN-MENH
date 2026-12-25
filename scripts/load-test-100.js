@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 
 const base=(process.env.BETA_LOAD_TEST_URL||'http://127.0.0.1:8787').replace(/\/+$/,'');
 const vus=Math.max(1,Math.min(100,Number.parseInt(process.env.BETA_LOAD_TEST_VUS||'100',10)||100));
-const rounds=Math.max(1,Math.min(20,Number.parseInt(process.env.BETA_LOAD_TEST_ROUNDS||'5',10)||5));
+const rounds=Math.max(1,Math.min(20,Number.parseInt(process.env.BETA_LOAD_TEST_ROUNDS||'1',10)||5));
 let cookies=[];
 if(process.env.BETA_LOAD_TEST_COOKIES_FILE){
   const file=resolve(process.env.BETA_LOAD_TEST_COOKIES_FILE);

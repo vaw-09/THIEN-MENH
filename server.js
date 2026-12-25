@@ -2,7 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
-import { rateLimit } from 'express-rate-limit';
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import argon2 from 'argon2';
 import bcrypt from 'bcryptjs';
 import Database from 'better-sqlite3';
@@ -86,11 +86,19 @@ app.use('/api',(req,res,next)=>{
 app.use(express.json({limit:'32kb',strict:true}));
 app.use((req,res,next)=>{ if(req.path.startsWith('/api/')) res.setHeader('Cache-Control','no-store'); next(); });
 
-const apiLimit=rateLimit({windowMs:60000,limit:300,standardHeaders:'draft-7',legacyHeaders:false});
+function accountOrIpRateKey(req){
+  const token=parseCookies(req.headers.cookie)[COOKIE];
+  if(token&&token.length<=256){
+    const session=db.prepare('SELECT user_id FROM sessions WHERE token_hash=? AND revoked_at IS NULL AND expires_at>?').get(tokenHash(token),Date.now());
+    if(session)return 'account:'+session.user_id;
+  }
+  return 'ip:'+ipKeyGenerator(req.ip||req.socket.remoteAddress||'127.0.0.1');
+}
+const apiLimit=rateLimit({windowMs:60000,limit:300,keyGenerator:accountOrIpRateKey,standardHeaders:'draft-7',legacyHeaders:false});
 const authLimit=rateLimit({windowMs:15*60000,limit:8,skipSuccessfulRequests:true,standardHeaders:'draft-7',legacyHeaders:false});
 const registerLimit=rateLimit({windowMs:3600000,limit:4,standardHeaders:'draft-7',legacyHeaders:false});
-const gameLimit=rateLimit({windowMs:60000,limit:35,standardHeaders:'draft-7',legacyHeaders:false});
-const combatLimit=rateLimit({windowMs:60000,limit:120,standardHeaders:'draft-7',legacyHeaders:false});
+const gameLimit=rateLimit({windowMs:60000,limit:35,keyGenerator:accountOrIpRateKey,standardHeaders:'draft-7',legacyHeaders:false});
+const combatLimit=rateLimit({windowMs:60000,limit:120,keyGenerator:accountOrIpRateKey,standardHeaders:'draft-7',legacyHeaders:false});
 app.use('/api',apiLimit);
 
 const usernameSchema=z.string().trim().min(3).max(32).regex(/^[a-zA-Z0-9_.-]+$/);

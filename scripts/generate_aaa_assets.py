@@ -128,12 +128,12 @@ def textures(out):
   noise=Image.effect_noise((1024,1024),38).resize((size,size),Image.Resampling.LANCZOS);base=ImageOps.colorize(noise,black=dark,white=light).convert('RGB');draw=ImageDraw.Draw(base);step=96 if name=='jade_silk' else 72
   for y in range(0,size,step):draw.line((0,y,size,y),fill=tuple(int(v*.82) for v in light),width=2)
   for x in range(0,size,step):draw.line((x,0,x,size),fill=tuple(int(v*.72) for v in light),width=2)
-  base.save(folder/(name+'_basecolor_4k.png'),optimize=True)
+  base.save(folder/(name+'_basecolor_4k.png'),optimize=False,compress_level=1)
   h=np.asarray(noise.resize((1024,1024)),dtype=np.float32)/255.;gy,gx=np.gradient(h);nx=np.clip(128-gx*700,0,255).astype('uint8');ny=np.clip(128-gy*700,0,255).astype('uint8');nz=np.full_like(nx,245)
-  norm=Image.merge('RGB',(Image.fromarray(nx).resize((size,size)),Image.fromarray(ny).resize((size,size)),Image.fromarray(nz).resize((size,size))));norm.save(folder/(name+'_normal_4k.png'),optimize=True)
+  norm=Image.merge('RGB',(Image.fromarray(nx).resize((size,size)),Image.fromarray(ny).resize((size,size)),Image.fromarray(nz).resize((size,size))));norm.save(folder/(name+'_normal_4k.png'),optimize=False,compress_level=1)
   ao=Image.effect_noise((1024,1024),10).resize((size,size),Image.Resampling.LANCZOS).point(lambda p:max(150,min(255,int(p*.28+180))))
   rough=Image.effect_noise((1024,1024),18).resize((size,size),Image.Resampling.LANCZOS).point(lambda p:max(70,min(245,int(p*.42+130))))
-  metal_img=Image.new('L',(size,size),int(metal*255));Image.merge('RGB',(ao,rough,metal_img)).save(folder/(name+'_orm_4k.png'),optimize=True)
+  metal_img=Image.new('L',(size,size),int(metal*255));Image.merge('RGB',(ao,rough,metal_img)).save(folder/(name+'_orm_4k.png'),optimize=False,compress_level=1)
 def main():
  ap=argparse.ArgumentParser();ap.add_argument('--public-dir',default='public/aaa-assets');a=ap.parse_args();out=Path(a.public_dir);models=out/'models';models.mkdir(parents=True,exist_ok=True)
  specs=[('hero_thien_menh','hero','Thiên Mệnh',hero()),('hero_nguyet_ly','hero','Nguyệt Ly',hero(True)),('weapon_thien_menh_kiem','weapon','Thiên Mệnh Kiếm',sword('thien_menh',(130,177,184),COL['gold'],COL['night'])),('weapon_nguyet_anh_kiem','weapon','Nguyệt Ảnh Kiếm',sword('nguyet_anh',(185,211,225),COL['silver'],COL['violet'])),('creature_huyen_lang','creature','Huyền Lang',wolf()),('creature_lang_vuong','creature','Lang Vương',wolf(True)),('creature_moc_linh','creature','Mộc Linh',moclin()),('creature_thiet_giap_quy','creature','Thiết Giáp Quy',turtle()),('creature_u_minh_ho','creature','U Minh Hồ',fox()),('creature_phi_thien_xa','creature','Phi Thiên Xà',snake()),('boss_cuu_u_ma_long','boss','Cửu U Ma Long',dragon()),('environment_thanh_van_gate','environment','Cổng Thanh Vân Sơn Môn',gate()),('environment_long_uyen_altar','environment','Đàn phong ấn Long Uyên',altar()),('environment_van_hai_pines','environment','Rừng tùng Vân Hải',pines())]
