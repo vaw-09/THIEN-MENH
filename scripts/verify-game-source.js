@@ -46,7 +46,7 @@ for (const asset of ['public/combat-client.js','public/sw.js']) {
   const result = spawnSync(process.execPath, ['--check', path], { encoding: 'utf8' });
   if (result.status !== 0) throw new Error(asset+' failed syntax check:\\n'+(result.stderr||result.stdout));
 }
-const inlineLoader = [...loader.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script\\s*>/gi)].map(x=>x[1]).filter(Boolean);
+const inlineLoader = [...loader.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map(x=>x[1]).filter(Boolean);
 if (inlineLoader.length !== 1) throw new Error('Expected exactly one inline boot loader script.');
 const loaderPath = join(tmpdir(), 'tm-v8-loader-'+process.pid+'.js');
 writeFileSync(loaderPath, inlineLoader[0], {flag:'wx'});
