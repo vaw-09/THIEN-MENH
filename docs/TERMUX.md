@@ -20,7 +20,7 @@ bash scripts/termux-doctor.sh
 bash scripts/termux-start.sh
 \`\`\`
 
-Open http://127.0.0.1:8787 in Chrome on the same device.
+The Termux profile binds only to `127.0.0.1:8787` by default. Open http://127.0.0.1:8787 in Chrome on the same device.
 
 ## Node.js LTS
 
@@ -39,7 +39,7 @@ Argon2 and better-sqlite3 are native modules. Termux is Android, not glibc Linux
 - Backups: backups/.
 - Local origin: http://127.0.0.1:8787.
 
-For LAN access, set CORS_ORIGINS to the exact origin such as http://192.168.1.23:8787 after reviewing network exposure. Never expose the development HTTP server to the internet. Public use needs HTTPS, firewall, reverse proxy and provider-level DDoS protection. No Cloudflare integration is required.
+For LAN access only when needed, explicitly set `HOST=0.0.0.0` and set `CORS_ORIGINS` to the exact origin such as `http://192.168.1.23:8787`; this exposes the local development server to the Wi-Fi network, so use only a trusted private network and stop it afterward. Never expose the development HTTP server to the internet. Public use needs HTTPS, firewall, reverse proxy and provider-level DDoS protection. No Cloudflare integration is required.
 
 ## Limitations
 

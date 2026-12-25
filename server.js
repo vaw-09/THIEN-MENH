@@ -13,6 +13,7 @@ import { dirname, resolve, sep } from 'node:path';
 
 process.umask(0o077);
 const PORT = Number(process.env.PORT || 8787);
+const HOST = process.env.HOST || (process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1');
 const BETA_MAX_PLAYERS = Math.max(1, Math.min(100, Number.parseInt(process.env.BETA_MAX_PLAYERS || '100', 10) || 100));
 const SELF_HEAL_INTERVAL_MS = Math.max(60000, Number.parseInt(process.env.SELF_HEAL_INTERVAL_MS || '300000', 10) || 300000);
 const PROD = process.env.NODE_ENV === 'production';
@@ -531,7 +532,7 @@ app.post('/api/game/equipment',auth,csrf,gameLimit,(req,res)=>{
   res.json({state:state(p.data.characterId,req.user.id)});
 });
 app.use((err,_req,res,_next)=>{if(!PROD)console.error(err.message);res.status(400).json({error:'Yêu cầu không hợp lệ.'})});
-const httpServer=app.listen(PORT,()=>console.log('THIEN MENH API listening on :' + PORT));
+const httpServer=app.listen(PORT,HOST,()=>console.log('THIEN MENH API listening on ' + HOST + ':' + PORT));
 httpServer.headersTimeout=10000;
 httpServer.requestTimeout=15000;
 httpServer.keepAliveTimeout=5000;

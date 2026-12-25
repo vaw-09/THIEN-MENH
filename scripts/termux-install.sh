@@ -27,6 +27,7 @@ if [[ ! -f .env ]]; then
   sed -i 's/^NODE_ENV=.*/NODE_ENV=development/' .env
   sed -i 's|^CORS_ORIGINS=.*|CORS_ORIGINS=http://localhost:8787,http://127.0.0.1:8787|' .env
   sed -i 's/^TRUST_PROXY_HOPS=.*/TRUST_PROXY_HOPS=0/' .env
+  sed -i 's/^HOST=.*/HOST=127.0.0.1/' .env
   sed -i "s|^DB_FILE=.*|DB_FILE=$ROOT/data/thien-menh.sqlite|" .env
   BACKUP_KEY="$(node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))")"
   sed -i "s/^BACKUP_ENCRYPTION_KEY=.*/BACKUP_ENCRYPTION_KEY=$BACKUP_KEY/" .env
