@@ -32,7 +32,7 @@ def taper(sc,n,y0,y1,r0,r1,c):
   f.append([0,i+1,i]);f.append([N,N+i,N+i+1])
  put(sc,n,trimesh.Trimesh(vertices=v,faces=f),c)
 def tri(sc,n,p,c):
- m=trimesh.Trimesh(vertices=np.array(p,float),faces=[[0,1,2]],process=False);m.fix_normals();put(sc,n,m,c)
+ m=trimesh.Trimesh(vertices=np.array(p,float),faces=[[0,1,2]],process=False);put(sc,n,m,c)
 def chain(sc,n,pts,r,c):
  for i in range(len(pts)-1):rod(sc,n+str(i),pts[i],pts[i+1],r,c)
 def hero(female=False):
