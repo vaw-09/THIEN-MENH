@@ -14,7 +14,8 @@ const REGION_TELEPORTS = Object.freeze({
   world_thuong_co: { x: 48, z: 16 },
   world_u_minh: { x: 48, z: 48 },
   world_long_uyen: { x: 80, z: 16 },
-  world_huyen_thiet: { x: 80, z: 48 },\n  world_linh_tuyen: { x: 8, z: 24 }
+  world_huyen_thiet: { x: 80, z: 48 },
+  world_linh_tuyen: { x: 8, z: 24 }
 });
 
 export function normalizeDirection(x, z) {

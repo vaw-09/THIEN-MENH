@@ -36,10 +36,17 @@ def tri(sc,n,p,c):
 def chain(sc,n,pts,r,c):
  for i in range(len(pts)-1):rod(sc,n+str(i),pts[i],pts[i+1],r,c)
 def hero(female=False):
- n='nguyet_ly' if female else 'thien_menh';sc=trimesh.Scene();robe=(47,54,82) if female else COL['night'];trim=COL['silver'] if female else COL['jade'];hair=(23,31,48) if female else (16,19,27)
- taper(sc,n+'_robe',.25,1.62,.54,.29,robe);taper(sc,n+'_inner',.3,1.5,.32,.2,trim)
- ball(sc,n+'_torso',(0,1.9,0),(.38,.55,.26),robe);cube(sc,n+'_belt',(0,1.48,0),(.72,.11,.34),COL['gold'],.5)
- ball(sc,n+'_head',(0,2.66,0),(.25,.34,.23),COL['skin']);ball(sc,n+'_hair',(0,2.93,-.02),(.28,.18,.25),hair)
+ n='nguyet_ly' if female else 'thien_menh'
+ sc=trimesh.Scene()
+ robe=(47,54,82) if female else COL['night']
+ trim=COL['silver'] if female else COL['jade']
+ hair=(23,31,48) if female else (16,19,27)
+ taper(sc,n+'_robe',.25,1.62,.54,.29,robe)
+ taper(sc,n+'_inner',.3,1.5,.32,.2,trim)
+ ball(sc,n+'_torso',(0,1.9,0),(.38,.55,.26),robe)
+ cube(sc,n+'_belt',(0,1.48,0),(.72,.11,.34),COL['gold'],.5)
+ ball(sc,n+'_head',(0,2.66,0),(.25,.34,.23),COL['skin'])
+ ball(sc,n+'_hair',(0,2.93,-.02),(.28,.18,.25),hair)
  for side in [-1,1]:
   ball(sc,n+'_eye'+str(side),(side*.09,2.7,.2),(.034,.024,.018),COL['gold'],1)
   ball(sc,n+'_shoulder'+str(side),(side*.42,2.18,0),(.22,.17,.25),COL['gold'],1)
@@ -47,16 +54,18 @@ def hero(female=False):
   ball(sc,n+'_hand'+str(side),(side*.61,1.27,.04),(.08,.09,.07),COL['skin'],1)
   rod(sc,n+'_leg'+str(side),(side*.17,.72,0),(side*.17,.16,.04),.105,robe)
   cube(sc,n+'_boot'+str(side),(side*.17,.09,.1),(.22,.16,.34),COL['bronze'],.3)
+  ball(sc,n+'_iris_'+str(side),(side*.09,2.70,.219),(.015,.013,.009),COL['violet'] if female else COL['jade'],1)
+  rod(sc,n+'_brow_'+str(side),(side*.09,2.79,.205),(side*.025,2.81,.22),.025,hair,8)
+  ball(sc,n+'_pauldron_'+str(side),(side*.42,2.22,.015),(.25,.16,.29),COL['silver'] if female else COL['gold'],2)
+  rod(sc,n+'_bracer_'+str(side),(side*.49,1.85,.06),(side*.60,1.48,.08),.115,COL['silver'] if female else COL['bronze'],16)
+  ball(sc,n+'_knee_guard_'+str(side),(side*.17,.69,.14),(.16,.13,.12),COL['gold'],1)
  for i in range(6 if not female else 5):
   rod(sc,n+'_hairlock'+str(i),(-.12+i*.045,2.96,-.12),(-.14+i*.055,1.9,-.26),.03,hair,10)
  if female:
-  for side in [-1,1]:rod(sc,n+'_ribbon'+str(side),(side*.4,2.0,-.1),(side*.68,1.1,-.28),.018,COL['gold'],8)
- else:cube(sc,n+'_back_sheath',(0,1.95,-.38),(.18,.8,.13),COL['bronze'],.5)
-  ball(sc,n+'_iris_'+side,(side*.09,2.70,.219),(.015,.013,.009),female and COL['violet'] or COL['jade'],1)
-  rod(sc,n+'_brow_'+side,(side*.09,2.79,.205),(side*.025,2.81,.22),.025,hair,8)
-  ball(sc,n+'_pauldron_'+side,(side*.42,2.22,.015),(.25,.16,.29),female and COL['silver'] or COL['gold'],2)
-  rod(sc,n+'_bracer_'+side,(side*.49,1.85,.06),(side*.60,1.48,.08),.115,female and COL['silver'] or COL['bronze'],16)
-  ball(sc,n+'_knee_guard_'+side,(side*.17,.69,.14),(.16,.13,.12),COL['gold'],1)
+  for side in [-1,1]:
+   rod(sc,n+'_ribbon'+str(side),(side*.4,2.0,-.1),(side*.68,1.1,-.28),.018,COL['gold'],8)
+ else:
+  cube(sc,n+'_back_sheath',(0,1.95,-.38),(.18,.8,.13),COL['bronze'],.5)
  taper(sc,n+'_outer_skirt',.17,1.42,.71,.39,robe)
  taper(sc,n+'_inner_skirt',.22,1.36,.58,.31,trim)
  ball(sc,n+'_nose',(0,2.64,.225),(.035,.065,.035),COL['skin'],1)
@@ -64,10 +73,11 @@ def hero(female=False):
  cube(sc,n+'_chest_clasp',(0,1.88,.285),(.16,.2,.045),COL['gold'],.65)
  ball(sc,n+'_waist_jade',(0,1.47,.205),(.09,.1,.06),COL['ice'],2)
  for i in range(5):
-  rod(sc,n+'_robe_fold_'+str(i),(-.31+i*.155,.36,.2),(-.21+i*.105,1.38,.2),.012,female and COL['silver'] or COL['jade'],8)
+  rod(sc,n+'_robe_fold_'+str(i),(-.31+i*.155,.36,.2),(-.21+i*.105,1.38,.2),.012,COL['silver'] if female else COL['jade'],8)
  for side in [-1,1]:
   rod(sc,n+'_hair_ribbon_'+str(side),(side*.12,2.99,-.06),(side*.27,2.62,-.18),.018,COL['gold'],8)
  return sc
+
 def sword(n,blade,guard,grip):
  sc=trimesh.Scene();cube(sc,n+'_blade',(0,1.04,0),(.1,1.55,.035),blade,.65);point(sc,n+'_tip',(0,1.82,0),(0,2.02,0),.07,blade);cube(sc,n+'_guard',(0,.25,0),(.43,.07,.12),guard,.7);rod(sc,n+'_grip',(0,.2,0),(0,-.28,0),.055,grip);ball(sc,n+'_pommel',(0,-.34,0),(.09,.09,.09),guard,1);return sc
 def wolf(alpha=False):
