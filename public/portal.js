@@ -30,7 +30,8 @@ const runtime=bootstrap+
 '<script nonce="'+nonce+'" src="/runtime/quality.js"></script>'+
 '<script nonce="'+nonce+'" src="/runtime/world-stream.js"></script>'+
 '<script nonce="'+nonce+'" src="/runtime/renderer-bridge.js"></script>' +
-'<script nonce="'+nonce+'" src="/runtime/mmo-client.js"></script>';
+'<script nonce="'+nonce+'" src="/runtime/mmo-client.js"></script>'+
+'<script nonce="'+nonce+'" src="/runtime/content-hud.js"></script>';
 const bridge=runtime+'<script nonce="'+nonce+'" src="/combat-client.js"></script>';
 if(/<\/body\s*>/i.test(html))html=html.replace(/<\/body\s*>/i,bridge+'</body>');else html+=bridge;
 document.open();document.write(html);document.close();
