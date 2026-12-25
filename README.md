@@ -1,6 +1,6 @@
 # THIEN-MENH — The Immortal Path
 
-Engineering release V9: beta admission, anti-cheat telemetry, safe maintenance and asset pipeline.
+Engineering release V10: Canvas login portal, authenticated lobby, Termux tooling, beta admission, anti-cheat and asset pipeline.
 
 ## Implemented
 
@@ -32,3 +32,12 @@ python scripts/verify_asset_pack.py
 The application cap is 100 registered accounts, not a guarantee of 100 simultaneous stable players on an unmeasured VPS. Deploy to staging with persistent storage, prepare 100 distinct sessions, run the authenticated load test, then inspect CPU, RAM, disk IOPS, bandwidth, p95 latency, errors and SQLite lock contention. For larger multiplayer service, migrate to PostgreSQL/Redis and dedicated simulation workers.
 
 No Cloudflare integration is used.
+
+
+## Canvas login portal and lobby
+
+The home page now includes a responsive HTML Canvas 2D scene, secure login/registration, account-backed character selection, XP/realm/kill stats and a verified world-entry flow. The scene is procedural code rather than a supplied image; it draws moonlight, mountain layers, a sect gate, sword-light and embers. Credentials remain in the form only; sessions use the server's HttpOnly cookie.
+
+## Android Termux
+
+On Termux, run `pkg update && pkg upgrade`, install Git, clone the repository, then run `bash scripts/termux-install.sh`, `bash scripts/termux-doctor.sh` and `bash scripts/termux-start.sh`. Open `http://127.0.0.1:8787` locally. See `docs/TERMUX.md` for Node LTS, native module build and backup notes. Termux is for local/single-process testing, not a reliable 24/7 public MMO host.

@@ -15,7 +15,11 @@
     "self-heal": "node scripts/self-heal.js",
     "load-test:100": "node scripts/load-test-100.js",
     "assets:generate": "python scripts/generate_aaa_assets.py",
-    "assets:pack": "python scripts/build_asset_pack.py && python scripts/verify_asset_pack.py"
+    "assets:pack": "python scripts/build_asset_pack.py && python scripts/verify_asset_pack.py",
+    "termux:install": "bash scripts/termux-install.sh",
+    "termux:doctor": "bash scripts/termux-doctor.sh",
+    "termux:start": "bash scripts/termux-start.sh",
+    "termux:backup": "bash scripts/termux-backup.sh"
   },
   "dependencies": {
     "argon2": "0.45.3",
