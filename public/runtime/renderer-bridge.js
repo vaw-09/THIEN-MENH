@@ -1,0 +1,137 @@
+(()=>{'use strict';
+const state={renderer:null,streamReady:false,lastMoveAt:0,lastWorldAt:0,lastSnapshotAt:0,lastFrame:0,heroMixer:null,heroActions:new Map(),heroAction:null,creatureMixers:new Set(),remotes:new Map(),unsubscribe:null,streamPromise:null,disposed:false};
+const GAME_OFFSET=16;
+const animationPatterns={
+ idle:/idle|stand|breath|rest/i,
+ walk:/walk|locomotion|move/i,
+ run:/run|sprint/i,
+ attack:/attack|combo|slash|sword/i,
+ skill:/skill|cast|spell|magic/i,
+ dodge:/dodge|roll|evade|dash/i,
+ hit:/hit|damage|hurt/i,
+ death:/death|die|dead/i,
+};
+function chooseClip(clips,stateName){
+ const pattern=animationPatterns[stateName]||animationPatterns.idle;
+ return clips.find(clip=>pattern.test(clip.name))||clips.find(clip=>animationPatterns.idle.test(clip.name))||clips[0]||null;
+}
+function makeMixer(root,clips){
+ if(!root||!Array.isArray(clips)||!clips.length)return null;
+ const mixer=new state.renderer.THREE.AnimationMixer(root),actions=new Map();
+ for(const clip of clips)actions.set(clip.name,mixer.clipAction(clip));
+ return {mixer,actions,clips,current:null,stateName:null,play(name,fade=.18){
+   const clip=chooseClip(this.clips,name);if(!clip)return;
+   const next=this.actions.get(clip.name);if(!next)return;
+   if(this.current===next)return;
+   next.reset().fadeIn(fade).play();
+   if(this.current)this.current.fadeOut(fade);
+   this.current=next;this.stateName=name;
+ }};
+}
+function setHeroAnimation(name){
+ const c=state.heroMixer;if(!c)return;c.play(name,name==='attack'||name==='skill'||name==='dodge'?.08:.2);
+}
+function ensureRemote(player){
+ const api=state.renderer;
+ if(!api||!player?.characterId||player.self)return null;
+ let remote=state.remotes.get(player.characterId);
+ if(!remote){
+  const root=api.player.clone(true);root.name='REMOTE_'+String(player.characterId).slice(0,8);
+  root.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=true;if(node.material?.clone){node.material=node.material.clone();if(node.material.color)node.material.color.lerp(new api.THREE.Color(0x9ec9c4),.12)}}});
+  api.scene.add(root);
+  remote={root,lastSeen:performance.now(),target:new api.THREE.Vector3()};state.remotes.set(player.characterId,remote);
+ }
+ remote.lastSeen=performance.now();remote.target.set(player.x-GAME_OFFSET,0,player.z-GAME_OFFSET);
+ return remote;
+}
+function applySnapshot(packet){
+ const api=state.renderer;if(!api||!Array.isArray(packet.players))return;
+ const seen=new Set();
+ for(const p of packet.players){
+  if(p.self){
+   const x=p.x-GAME_OFFSET,z=p.z-GAME_OFFSET;
+   api.reconcilePosition(x,z);
+   continue;
+  }
+  seen.add(p.characterId);ensureRemote(p);
+ }
+ for(const [id,remote] of state.remotes){
+  if(!seen.has(id)){api.scene.remove(remote.root);remote.root.traverse(node=>{if(node.geometry)node.geometry.dispose?.()});state.remotes.delete(id)}
+ }
+ state.lastSnapshotAt=performance.now();
+}
+function attach(api){
+ if(!api||state.renderer===api)return;
+ state.renderer=api;
+ const quality=window.THIEN_MENH_QUALITY?.getProfile?.();
+ if(quality)api.applyQuality?.(quality);
+ const stream=window.THIEN_MENH_WORLD_STREAM;
+ if(stream){
+  state.streamPromise=stream.configure({scene:api.scene,loader:api.gltfLoader,loadRadius:37,retainRadius:58})
+   .then(()=>{state.streamReady=true;return stream.updatePosition(api.getPosition().x+GAME_OFFSET,api.getPosition().z+GAME_OFFSET)})
+   .catch(error=>{console.warn('World streaming not ready:',error);state.streamReady=false});
+ }
+ const mmo=window.THIEN_MENH_MMO;
+ if(mmo){
+  state.unsubscribe=mmo.subscribe(event=>{
+   if(event.type==='snapshot')applySnapshot(event.payload);
+   if(event.type==='open')window.dispatchEvent(new CustomEvent('tm:multiplayer-ready'));
+  });
+  if(!mmo.getStatus||mmo.getStatus()==='idle')mmo.connect();
+ }
+}
+function animationFrame(now){
+ if(state.disposed)return;
+ requestAnimationFrame(animationFrame);
+ const api=state.renderer;if(!api)return;
+ const dt=state.lastFrame?Math.min(.05,(now-state.lastFrame)/1000):0;state.lastFrame=now;
+ if(state.heroMixer)state.heroMixer.mixer.update(dt);
+ for(const controller of state.creatureMixers)controller.mixer.update(dt);
+ for(const remote of state.remotes.values()){
+  remote.root.position.lerp(remote.target,1-Math.pow(.001,dt||.016));
+  remote.root.rotation.y=api.player.rotation.y;
+ }
+ const mmo=window.THIEN_MENH_MMO;
+ if(mmo&&now-state.lastMoveAt>=100){
+  const input=api.getMovement();
+  mmo.move(input.x,input.z,input.sprint);
+  state.lastMoveAt=now;
+ }
+ if(state.streamReady&&now-state.lastWorldAt>=350){
+  const p=api.getPosition();
+  window.THIEN_MENH_WORLD_STREAM.updatePosition(p.x+GAME_OFFSET,p.z+GAME_OFFSET).catch(error=>console.warn('Region stream update failed:',error));
+  state.lastWorldAt=now;
+ }
+ if(state.heroMixer){
+  const input=api.getMovement();
+  const desired=api.getCombatState()|| (Math.hypot(input.x,input.z)>.06?(input.sprint?'run':'walk'):'idle');
+  setHeroAnimation(desired);
+ }
+}
+window.addEventListener('tm:renderer-ready',event=>attach(event.detail),{once:true});
+window.addEventListener('tm:hero-asset-ready',event=>{
+ const detail=event.detail||{};
+ if(!state.renderer||!detail.rigged)return;
+ state.heroMixer=makeMixer(detail.root,detail.animations||[]);
+ if(state.heroMixer){state.heroMixer.play('idle',0);setHeroAnimation('idle')}
+});
+window.addEventListener('tm:creature-asset-ready',event=>{
+ const detail=event.detail||{};
+ if(!state.renderer||!detail.animations?.length)return;
+ const controller=makeMixer(detail.root,detail.animations);
+ if(controller){controller.play('idle',0);state.creatureMixers.add(controller)}
+});
+window.addEventListener('tm:boss-asset-ready',event=>{
+ const detail=event.detail||{};
+ if(!state.renderer||!detail.animations?.length)return;
+ const controller=makeMixer(detail.root,detail.animations);
+ if(controller){controller.play('idle',0);state.creatureMixers.add(controller)}
+});
+window.addEventListener('tm:combat-animation',event=>setHeroAnimation(event.detail?.state||'attack'));
+window.addEventListener('tm:qualitychange',event=>state.renderer?.applyQuality?.(event.detail));
+window.addEventListener('pagehide',()=>{
+ state.disposed=true;if(state.unsubscribe)state.unsubscribe();
+ window.THIEN_MENH_WORLD_STREAM?.dispose?.();
+},{once:true});
+requestAnimationFrame(animationFrame);
+})();

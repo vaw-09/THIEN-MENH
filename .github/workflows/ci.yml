@@ -39,6 +39,9 @@ jobs:
           node --check public/runtime/quality.js
           node --check public/runtime/world-stream.js
           node --check public/runtime/mmo-client.js
+          node --check public/runtime/renderer-bridge.js
+          node --check public/runtime/v7-patcher.js
+          node --check tests/renderer-patch.test.js
           node --check scripts/write-capacitor-config.js
           node --check tests/simulation.test.js
           bash -n scripts/termux-install.sh scripts/termux-doctor.sh scripts/termux-start.sh scripts/termux-backup.sh

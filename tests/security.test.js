@@ -56,6 +56,7 @@ test('sessions, CSRF, account isolation, server reward and one-time loot', async
   assert.equal(page.status,200);
   const html=await page.text();
   assert.match(html,/<canvas id="sky"/);
+  assert.match(html,/<script nonce="[^"]+" defer src="\/runtime\/v7-patcher\.js"><\/script>/);
   assert.match(html,/<script nonce="[^"]+" defer src="\/portal\.js"><\/script>/);
   const nonce=page.headers.get('content-security-policy')?.match(/script-src[^;]*'nonce-([^']+)'/)?.[1];
   assert.ok(nonce,'CSP nonce must be present on the landing document');
@@ -70,8 +71,10 @@ test('sessions, CSRF, account isolation, server reward and one-time loot', async
   assert.match(source,/runtime\/quality\.js/);
   assert.match(source,/runtime\/world-stream\.js/);
   assert.match(source,/runtime\/mmo-client\.js/);
+  assert.match(source,/runtime\/renderer-bridge\.js/);
+  assert.match(source,/THIEN_MENH_PATCH_V7_SOURCE/);
   const sw=await fetch(origin+'/sw.js');
-  assert.match(await sw.text(),/thien-menh-static-v10-mmo/);
+  assert.match(await sw.text(),/thien-menh-static-v11-renderer/);
   const betaInitial=await api('/api/beta/status');
   assert.deepEqual(betaInitial.json,{capacity:2,registered:0,remaining:2,full:false});
   const a=await api('/api/auth/register',{method:'POST',body:{username:'alpha_test',password:'A-long-passphrase-2026'}});

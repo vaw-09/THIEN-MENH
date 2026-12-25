@@ -8,6 +8,14 @@ export const WORLD_REGIONS = Object.freeze([
 ]);
 
 const REGION_BY_GRID = new Map(WORLD_REGIONS.map(region => [region.gridX + ':' + region.gridZ, region]));
+const REGION_TELEPORTS = Object.freeze({
+  world_thanh_van: { x: 16, z: 16 },
+  world_van_hai: { x: 16, z: 48 },
+  world_thuong_co: { x: 48, z: 16 },
+  world_u_minh: { x: 48, z: 48 },
+  world_long_uyen: { x: 80, z: 16 },
+  world_huyen_thiet: { x: 80, z: 48 },\n  world_linh_tuyen: { x: 8, z: 24 }
+});
 
 export function normalizeDirection(x, z) {
   if (!Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 1 || Math.abs(z) > 1) {
@@ -26,8 +34,9 @@ export function regionAt(x, z) {
 }
 
 export class SimulationWorld {
-  constructor({ speed = 5, maxPlayers = 1000, aoiRadius = 72, bounds = { minX: 0, maxX: 96, minZ: 0, maxZ: 64 } } = {}) {
+  constructor({ speed = 5.8, sprintMultiplier = 1.81, maxPlayers = 1000, aoiRadius = 72, bounds = { minX: 0, maxX: 96, minZ: 0, maxZ: 64 } } = {}) {
     this.speed = speed;
+    this.sprintMultiplier = sprintMultiplier;
     this.maxPlayers = maxPlayers;
     this.aoiRadius = aoiRadius;
     this.bounds = bounds;
@@ -50,7 +59,9 @@ export class SimulationWorld {
       directionZ: 0,
       sequence: 0,
       lastInputAt: now,
-      joinedAt: now
+      joinedAt: now,
+      lastTeleportAt: null,
+      sprint: false
     };
     this.players.set(connectionId, player);
     return player;
@@ -68,11 +79,29 @@ export class SimulationWorld {
     let direction;
     try { direction = normalizeDirection(input.x, input.z); }
     catch { return { ok: false, reason: 'vector' }; }
+    if (input.sprint !== undefined && typeof input.sprint !== 'boolean') return { ok: false, reason: 'sprint' };
+    player.sprint = input.sprint === true;
     player.sequence = input.sequence;
     player.directionX = direction.x;
     player.directionZ = direction.z;
     player.lastInputAt = now;
     return { ok: true, sequence: player.sequence };
+  }
+
+  teleport(connectionId, regionId, now = Date.now()) {
+    const player = this.players.get(connectionId);
+    const destination = REGION_TELEPORTS[regionId];
+    if (!player) return { ok: false, reason: 'not_joined' };
+    if (!destination) return { ok: false, reason: 'region' };
+    if (player.lastTeleportAt !== null && now - player.lastTeleportAt < 6000) return { ok: false, reason: 'cooldown' };
+    player.x = destination.x;
+    player.z = destination.z;
+    player.directionX = 0;
+    player.directionZ = 0;
+    player.sprint = false;
+    player.lastInputAt = now;
+    player.lastTeleportAt = now;
+    return { ok: true, regionId };
   }
 
   tick(now = Date.now()) {
@@ -86,9 +115,9 @@ export class SimulationWorld {
         player.directionZ = 0;
       }
       player.x = Math.min(this.bounds.maxX, Math.max(this.bounds.minX,
-        player.x + player.directionX * this.speed * seconds));
+        player.x + player.directionX * this.speed * (player.sprint ? this.sprintMultiplier : 1) * seconds));
       player.z = Math.min(this.bounds.maxZ, Math.max(this.bounds.minZ,
-        player.z + player.directionZ * this.speed * seconds));
+        player.z + player.directionZ * this.speed * (player.sprint ? this.sprintMultiplier : 1) * seconds));
     }
     return this.tickNumber;
   }

@@ -61,3 +61,15 @@ The Android workflow now generates a 1K WebP mobile bundle, excluding desktop 4K
 ## Production server
 
 Use `docker compose -f ops/compose.yml up --build` after preparing a production `.env`, joining the TLS reverse proxy to the same Docker network and applying `ops/nginx/thien-menh-server-snippet.conf`. The API and simulation share persistent SQLite data for the current prototype. Keep port 8790 private; the proxy forwards only `/ws` to the simulation container.
+
+## Renderer V11 — 3D runtime bridge
+
+The verified V7 HTML game is now patched at load time (after GZIP and SHA-256 verification) by `public/runtime/v7-patcher.js`. The patcher adds the shared GLTFLoader, correct generated GLB paths, six-region Canvas map, server-authoritative region travel, a compact `window.THIEN_MENH_RENDERER` adapter and animation-state events. `renderer-bridge.js` connects the Three.js scene/player to the world-stream manager and WebSocket movement/snapshot protocol.
+
+Client world coordinates are translated to server coordinates by an offset of 16 metres in X and Z. The six allowed server region centres are Thanh Vân (16,16), Vân Hải (16,48), Thượng Cổ (48,16), U Minh (48,48), Long Uyên (80,16) and Huyền Thiết (80,48). Region GLBs are chunk-local meshes positioned by the manifest origin, so their tile bounds match the renderer coordinate system.
+
+The generated GLBs are still detailed procedural review/blockout assets. They are not high-poly artist sculpts, do not contain final deform skeletons or facial blendshapes, and do not contain real performer motion-capture clips. A rigged GLB with named clips can be loaded into the AnimationMixer bridge after it passes the Blender artist validator and human art review.
+
+## Domain and online APK
+
+See [docs/ANDROID_BUILD.md](./docs/ANDROID_BUILD.md) and [ops/nginx/example-game-server.conf](./ops/nginx/example-game-server.conf). Use one controlled HTTPS origin for the web portal and APK; Nginx forwards `/` to the API/web process and `/ws` to the private simulation process. Set `TM_ANDROID_SERVER_URL` in GitHub Actions Variables and rebuild. No real DNS domain or VPS endpoint is hardcoded in this project.

@@ -28,6 +28,10 @@ async function loadRegion(region){
   const gltf=await state.loader.loadAsync(new URL(region.asset,state.scene.userData?.baseUrl||origin()+'/').href);
   if(state.disposed){releaseObject(gltf.scene);return null}
   gltf.scene.userData={...(gltf.scene.userData||{}),tmRegionId:region.id};
+  // The manifest uses server-space region origins. Renderer V7 is centered on
+  // the server spawn (16,16), therefore translate the GLB chunk into client space.
+  gltf.scene.position.x += region.origin[0];
+  gltf.scene.position.z += region.origin[1];
   state.scene.add(gltf.scene);state.loaded.set(region.id,gltf.scene);
   window.dispatchEvent(new CustomEvent('tm:world-region',{detail:{type:'loaded',regionId:region.id}}));
   return gltf.scene;

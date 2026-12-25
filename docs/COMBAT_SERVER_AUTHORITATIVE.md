@@ -37,3 +37,11 @@ A separate `simulation-server.js` process now provides a first real-time transpo
 - The WebSocket client is injected into V7 with the CSP nonce and exposes `window.THIEN_MENH_MMO`. The engine's exact movement/animation callbacks still need to be connected to `move(x,z)`.
 
 Important limits: this is one simulation process with in-memory positions and SQLite-backed session checks. It is not yet an MMO production backend: combat/skills/HP/loot are still on the existing HTTP encounter layer, and there is no PostgreSQL/Redis, multi-worker sharding, durable position recovery, rollback, predictive reconciliation, PvP, matchmaking or stress-tested player cap. Do not publish the raw simulation TCP port; place WSS behind the TLS reverse proxy and upstream game-aware DDoS protection.
+
+## V11 renderer and region integration
+
+- The portal now decodes and verifies the V7 gzip payload, then runs a deterministic source patcher before writing the game document. The patcher imports the official Three.js GLTFLoader add-on and exposes a narrow `window.THIEN_MENH_RENDERER` adapter rather than reaching into module-scope variables from an unrelated script.
+- The runtime bridge connects the renderer's bounded movement intent to the authenticated WebSocket client, reconciles authoritative snapshots, creates nearby remote-avatar stand-ins and routes combat state events to an AnimationMixer when a genuinely rigged/animated GLB is supplied.
+- V7 fallback procedural movement, attack, skill and dodge poses remain available while the imported character is a static proxy. The currently generated GLBs are not rigged or animated.
+- World tiles are local-coordinate GLBs. The runtime translates each tile by the region manifest origin relative to the initial server spawn, streams six 32 m regions around the player and releases distant region resources.
+- Teleports are server-authoritative region IDs; clients cannot submit arbitrary world coordinates. The server enforces the six allowlisted destinations and a cooldown.

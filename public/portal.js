@@ -22,13 +22,14 @@ const encoded=pieces.join('');if(encoded.length!==m.base64_chars)throw Error('Đ
 const raw=atob(encoded),compressed=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)compressed[i]=raw.charCodeAt(i);if(compressed.length!==m.compressed_bytes)throw Error('Gói nén bị lỗi.');
 const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip')),bytes=new Uint8Array(await new Response(stream).arrayBuffer());if(bytes.length!==m.source_bytes)throw Error('Kích thước thế giới không chính xác.');
 const digest=await crypto.subtle.digest('SHA-256',bytes),sha=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');if(sha!==m.sha256)throw Error('Xác minh SHA-256 thất bại.');
-let html=new TextDecoder('utf-8',{fatal:true}).decode(bytes);if(!/<html[\s>]/i.test(html)||!/<body[\s>]/i.test(html))throw Error('Cấu trúc game không hợp lệ.');
+const rawHtml=new TextDecoder('utf-8',{fatal:true}).decode(bytes);if(!/<html[\s>]/i.test(rawHtml)||!/<body[\s>]/i.test(rawHtml))throw Error('Cấu trúc game không hợp lệ.');if(typeof window.THIEN_MENH_PATCH_V7_SOURCE!=='function')throw Error('Thiếu bộ nối renderer V7. Hãy tải lại cổng tiên môn.');let html=window.THIEN_MENH_PATCH_V7_SOURCE(rawHtml);
 const nonce=document.querySelector('script[nonce]')?.nonce||'';if(!nonce)throw Error('Thiếu nonce bảo mật để nạp thế giới.');
 html=html.replace(/<script\b(?![^>]*\bnonce=)/gi,'<script nonce="'+nonce+'"');
 const bootstrap='<script nonce="'+nonce+'">window.THIEN_MENH_SELECTED_CHARACTER_ID='+JSON.stringify(state.selected)+'</script>';
 const runtime=bootstrap+
 '<script nonce="'+nonce+'" src="/runtime/quality.js"></script>'+
 '<script nonce="'+nonce+'" src="/runtime/world-stream.js"></script>'+
+'<script nonce="'+nonce+'" src="/runtime/renderer-bridge.js"></script>' +
 '<script nonce="'+nonce+'" src="/runtime/mmo-client.js"></script>';
 const bridge=runtime+'<script nonce="'+nonce+'" src="/combat-client.js"></script>';
 if(/<\/body\s*>/i.test(html))html=html.replace(/<\/body\s*>/i,bridge+'</body>');else html+=bridge;

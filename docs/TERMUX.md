@@ -37,7 +37,8 @@ Argon2 and better-sqlite3 are native modules. Termux is Android, not glibc Linux
 - scripts/termux-backup.sh: creates an AES-256-GCM encrypted database backup using the key held in private .env.
 - Database: data/thien-menh.sqlite.
 - Backups: backups/.
-- Local portal: http://127.0.0.1:8787.\n- Local simulation health: http://127.0.0.1:8790/healthz; WebSocket: ws://127.0.0.1:8790/ws.
+- Local portal: http://127.0.0.1:8787.
+- Local simulation health: http://127.0.0.1:8790/healthz; WebSocket: ws://127.0.0.1:8790/ws.
 
 For LAN access only when needed, explicitly set `HOST=0.0.0.0` and set `CORS_ORIGINS` to the exact origin such as `http://192.168.1.23:8787`; this exposes the local development server to the Wi-Fi network, so use only a trusted private network and stop it afterward. Never expose the development HTTP server to the internet. Public use needs HTTPS, firewall, reverse proxy and provider-level DDoS protection. No Cloudflare integration is required.
 

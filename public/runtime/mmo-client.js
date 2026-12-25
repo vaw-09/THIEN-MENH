@@ -30,17 +30,18 @@ function connect(){
   if(state.stopped)return;
   setStatus('Mất kết nối · đang thử lại');
   const delay=Math.min(15000,1000*Math.pow(2,Math.min(4,state.retry++)))+Math.floor(Math.random()*500);
-  setTimeout(connect,delay);
+  state.reconnectTimer=setTimeout(connect,delay);
  });
  ws.addEventListener('error',()=>setStatus('Kết nối mô phỏng lỗi'));
 }
-function move(x,z){
+function move(x,z,sprint=false){
  if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>1||Math.abs(z)>1)throw new TypeError('Movement input must be in [-1,1].');
  if(state.socket?.readyState!==WebSocket.OPEN)return false;
- state.socket.send(JSON.stringify({type:'move',sequence:++state.sequence,x,z}));return true;
+ state.socket.send(JSON.stringify({type:'move',sequence:++state.sequence,x,z,sprint:Boolean(sprint)}));return true;
 }
-function close(){state.stopped=true;if(state.socket)state.socket.close(1000,'Client closed');state.socket=null;setStatus('Đã ngắt mô phỏng')}
-const api=Object.freeze({connect,move,close,getStatus:()=>state.status,getSnapshot:()=>state.lastSnapshot,subscribe(fn){if(typeof fn!=='function')throw new TypeError('Listener must be a function');listeners.add(fn);return()=>listeners.delete(fn)}});
+function teleport(regionId){if(!/^(world_thanh_van|world_van_hai|world_thuong_co|world_u_minh|world_long_uyen|world_huyen_thiet|world_linh_tuyen)$/.test(regionId))throw new TypeError('Unknown world region.');if(state.socket?.readyState!==WebSocket.OPEN)return false;state.socket.send(JSON.stringify({type:'teleport',regionId}));return true}
+function close(){state.stopped=true;if(state.reconnectTimer)clearTimeout(state.reconnectTimer);if(state.socket)state.socket.close(1000,'Client closed');state.socket=null;setStatus('Đã ngắt mô phỏng')}
+const api=Object.freeze({connect,move,teleport,close,getStatus:()=>state.status,getSnapshot:()=>state.lastSnapshot,subscribe(fn){if(typeof fn!=='function')throw new TypeError('Listener must be a function');listeners.add(fn);return()=>listeners.delete(fn)}});
 Object.defineProperty(window,'THIEN_MENH_MMO',{value:api,writable:false,configurable:false});
 function mountStatus(){
  if(document.getElementById('tm-mmo-status'))return;
@@ -50,5 +51,5 @@ function mountStatus(){
  if(selected)connect();else setStatus('Chưa chọn nhân vật');
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountStatus,{once:true});else mountStatus();
-window.addEventListener('pagehide',()=>{if(state.socket)state.socket.close(1000,'Page hidden')},{once:true});
+window.addEventListener('pagehide',()=>{state.stopped=true;if(state.reconnectTimer)clearTimeout(state.reconnectTimer);if(state.socket)state.socket.close(1000,'Page hidden')},{once:true});
 })();

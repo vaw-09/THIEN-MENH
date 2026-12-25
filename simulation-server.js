@@ -119,13 +119,19 @@ wss.on('connection', (socket, req, identity) => {
       if (state.invalidMessages >= 5) socket.close(1008, 'Invalid protocol');
       return;
     }
-    if (packet.type === 'move' && Object.keys(packet).length === 4) {
+    if (packet.type === 'move' && Object.keys(packet).length === 5 && typeof packet.sprint === 'boolean') {
       const result = world.applyMove(connectionId, packet);
       if (!result.ok) {
         state.invalidMessages += 1;
         send(socket, { type: 'error', code: result.reason });
         if (state.invalidMessages >= 5) socket.close(1008, 'Invalid movement');
       }
+      return;
+    }
+    if (packet.type === 'teleport' && Object.keys(packet).length === 2 && typeof packet.regionId === 'string') {
+      const result = world.teleport(connectionId, packet.regionId);
+      if (!result.ok) send(socket, { type: 'error', code: result.reason });
+      else send(socket, { type: 'teleport_ack', regionId: result.regionId });
       return;
     }
     if (packet.type === 'ping' && Object.keys(packet).length === 2 && Number.isFinite(packet.clientTime)) {

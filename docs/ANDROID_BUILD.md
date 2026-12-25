@@ -1,24 +1,59 @@
-# Android debug build and server connection
+# THIÊN MỆNH — Domain, HTTPS/WSS and Android debug APK
 
-## CI output
+## One public origin for web and APK
 
-The platform workflow builds a mobile-specific web root first. It resizes procedural 4K source maps into 1K WebP (or PNG fallback), excludes source 4K maps from the APK bundle, records the bundle manifest and uploads a debug APK plus SHA-256 checksum. Capacitor Android/CLI/Core are pinned to 9.2.1; Java 21 and Node 26 are used in CI.
+The web portal, account API and multiplayer gateway share one domain, for example `https://game.example.com`.
 
-## Connect the APK to a live game server
+- Browser login and API requests use `https://game.example.com/api/*`.
+- The MMO client derives the WebSocket URL from the page origin and connects to `wss://game.example.com/ws`.
+- Nginx forwards ordinary HTTP traffic to the API on loopback port 8787 and upgrades `/ws` to the simulation process on loopback port 8790.
+- Capacitor uses the same HTTPS origin as its remote `server.url`; Android therefore uses the website's login cookie and the same WSS route. The APK does not embed or host the server binaries.
 
-The APK does not embed the Node API or MMO simulation process. Set this GitHub repository Actions variable before building:
+## DNS and VPS preparation
 
-- Name: `TM_ANDROID_SERVER_URL`
-- Value: your public HTTPS portal origin, e.g. `https://game.your-domain.example` (replace with a domain you actually control)
+Use a domain and VPS that you control. Replace `game.example.com` and `203.0.113.10` below with the actual values you own.
 
-The build writes this HTTPS origin into Capacitor's `server.url`. The website and API then run at the remote origin, and `/ws` must be forwarded as WSS to the private simulation service using the provided Nginx snippet. The server's `CORS_ORIGINS` must contain that exact HTTPS origin. Do not put credentials, query strings or tokens in the URL.
+1. Create an A record `game` pointing to the VPS public IPv4 address. Create an AAAA record only when the VPS has working public IPv6 and the firewall allows it.
+2. Permit inbound TCP 80 and 443 on the VPS firewall. Do not expose TCP 8787, 8790, SQLite or SSH management to the public internet.
+3. Run the API and simulation containers using `ops/compose.yml`. They bind to loopback host ports, so the Nginx host can reach them while the public network cannot.
+4. Install Nginx and Certbot. Before the TLS certificate exists, enable a temporary HTTP-only vhost for `game.example.com` with `/.well-known/acme-challenge/` rooted at `/var/www/letsencrypt`. Create the webroot and reload Nginx using this temporary port-80-only config. Do not activate the full TLS vhost while its certificate files are missing.
+5. Request a certificate with HTTP-01 webroot validation:
+   ```bash
+   sudo mkdir -p /var/www/letsencrypt
+   sudo certbot certonly --webroot -w /var/www/letsencrypt -d game.example.com
+   sudo nginx -t && sudo systemctl reload nginx
+   sudo certbot renew --dry-run
+   ```
+   HTTP-01 validation requires inbound port 80 to reach the challenge webroot. Keep automatic certificate renewal enabled.
+6. In the private server `.env`, configure:
+   ```dotenv
+   NODE_ENV=production
+   CORS_ORIGINS=https://game.example.com
+   TRUST_PROXY_HOPS=1
+   DB_FILE=/app/data/thien-menh.sqlite
+   SIM_TICK_HZ=20
+   SIM_MAX_CONNECTIONS=100
+   ```
+   Keep `BACKUP_ENCRYPTION_KEY` private and generated as 64 hex characters. Do not put a trailing slash or multiple unrelated sites in the Android URL.
+7. Verify `https://game.example.com/api/health`, sign in through the website, and check that the Nginx access log shows a successful WebSocket upgrade on `/ws`.
 
-When the variable is empty, the APK is a bundled preview shell. It can display bundled static UI, but login, cloud saves and multiplayer cannot work without a reachable API server. This fallback is intentional; the pipeline does not silently invent a production domain.
+## Build an online-connected APK
 
-## Install
+In GitHub, open **Settings → Secrets and variables → Actions → Variables**, create:
 
-Download the artifact from the successful GitHub Actions Platform Build run, extract it, run `sha256sum -c SHA256SUMS.txt` from the extracted folder, then install `THIEN_MENH_DEBUG.apk` on an Android test device. Enable Android's per-app permission to install unknown apps only for the installer you use; disable it again afterward.
+- Variable name: `TM_ANDROID_SERVER_URL`
+- Value: `https://game.example.com`
 
-The debug APK is not a Play signing release. Before Play distribution, configure protected upload/signing keys, release build type, privacy/data-safety disclosures, target SDK policy, app links, crash reporting, billing if any and a signed release review.
+Then start the **THIEN-MENH Platform Build** workflow again. The Capacitor build script writes the domain into `capacitor.config.json`, runs `cap sync android`, builds the APK, verifies its Android v2 signature and uploads the APK with a SHA-256 checksum.
 
-The bundled MOBILE_BUILD_INFO.json records whether the APK uses `remote-origin` or `bundled-offline-shell`. The APK package does not embed the backend binary in either mode.
+The platform workflow reads the variable as a build-time value. It is not baked into the source repository and must be set before the APK job starts. The API's `CORS_ORIGINS` must match the same HTTPS origin exactly.
+
+If the variable is empty, CI deliberately produces `bundled-offline-shell`. That preview shell is not an online game client. The build metadata declares the mode so testers do not mistake it for a connected release.
+
+## Security and launch boundary
+
+- Keep the simulation port private; only Nginx may route public `/ws` upgrades.
+- Use HTTPS and WSS only. Do not enable mixed content or put auth tokens in query strings.
+- Use a hosting provider with upstream network DDoS mitigation; Cloudflare is not part of this architecture.
+- A debug APK is signed for testing, not a Play Store release. A production app still needs a protected release-signing process, app-link verification, privacy disclosures, crash monitoring and real-device QA.
+- No domain, DNS record, VPS access, TLS certificate or GitHub Actions variable is configured by this repository template. Those values must come from the domain owner and hosting account.

@@ -45,3 +45,9 @@ See [COMBAT_SERVER_AUTHORITATIVE.md](./COMBAT_SERVER_AUTHORITATIVE.md). The repo
 - public/runtime/quality.js: hardware-tier selection and adaptive frame-budget profile events. The renderer must subscribe and apply shadow/texture/post-processing tiers.
 - Android workflow: mobile bundle removes the source 4K texture payload and creates 1K WebP/PNG mobile maps, then compiles/verifies a debug APK. Set TM_ANDROID_SERVER_URL as an HTTPS repository Actions variable to target a live backend.
 - Sculpt/mocap: the artist handoff and Blender validator exist; no performer footage, real mocap, professionally sculpted source, final face/hair/cloth rig or animation set has been generated. Those require a licensed artist/actor handoff and review.
+
+## V12 renderer wiring
+
+The V7 3D module is patched only after its embedded source passes byte-count and SHA-256 verification. Its bridge exposes bounded movement intent, local player transforms, GLTFLoader, combat state events and a world-stream scene adapter. The local-to-server coordinate offset is (+16,+16); server-issued region teleport destinations are allowlisted and cooldown-limited. The 20 Hz server owns movement position; the browser predicts motion and reconciles snapshots.
+
+The current procedural GLB pack has richer geometry detail after this update and the chunk generator emits chunk-local terrain/props. It remains blockout art with no production skinning, corrective facial blendshapes or performer mocap. Those remain artist/actor deliverables and are explicitly left unchecked in Gate C.

@@ -16,7 +16,7 @@ This checklist separates code already present from deliverables that require art
 - [x] Single-process simulation prototype: fixed 20 Hz server tick, bounded authoritative movement and world bounds (no collision solver or multi-worker sharding yet).
 - [x] WebSocket gateway prototype: HttpOnly session + character ownership authentication, Origin allowlist, strict frame/sequence validation, rate budget and heartbeat.
 - [ ] Production simulation workers, collision/navmesh, persistence, horizontal scaling and multi-region failover.
-- [ ] Wire the V7 player movement/animation controller to window.THIEN_MENH_MMO; browser E2E and network fault tests.
+- [x] V7 renderer movement input, server snapshot reconciliation, procedural fallback attack/skill/dodge events and AnimationMixer hooks are connected in the renderer prototype.\n- [ ] Browser E2E tests, real rigged GLB animation review and network fault tests.
 - [ ] Client prediction/reconciliation and latency-aware hit validation.
 - [ ] Replay logs, anti-cheat telemetry, abuse review and load tests.
 - [ ] Multi-region matchmaking, failover and recovery drills.
@@ -38,7 +38,8 @@ Required cast: Thiên Mệnh, Nguyệt Ly, Huyền Lang, Lang Vương, Mộc Lin
 ## Gate D — open world
 - [ ] Approved macro map and region blockouts.
 - [x] Six-region world manifest and GLTF streaming/unload manager prototype.
-- [ ] Connect streaming manager to the real V7 Three.js scene/player transform; add terrain/foliage LOD, occlusion, navigation and real-device memory tests.
+- [x] V7 renderer adapter connects the Three.js scene/player transform to the six-region loader, movement snapshots and server-authoritative region teleport prototype.
+- [ ] Add terrain/foliage LOD, occlusion, navigation, collision and real-device memory tests.
 - [ ] Dungeon instances, quest/NPC state and server-owned spawn boundaries.
 - [ ] Day/night, weather, ambient audio and region-specific VFX.
 - [ ] PC high tier and at least two mobile quality tiers measured on real hardware.
@@ -55,4 +56,10 @@ Do not label the game AAA, MMO-ready or production-ready until the corresponding
 
 ## Current V11 engineering evidence
 
-The repository now contains a bounded WebSocket simulation prototype and its deterministic core tests, a six-region manifest/streaming module, adaptive quality profile API, Android 1K texture packaging, and a Blender artist-delivery validator. These are engineering foundations, not evidence of final art quality, working in-engine streaming, MMO-scale throughput or production combat. The mobile APK needs a configured HTTPS server origin to log into the cloud backend.
+The repository now contains a dedicated 20 Hz WebSocket simulation prototype, a patched V7 Three.js renderer adapter for movement/snapshots/animation events, server-authoritative six-region travel, GLB region streaming, adaptive graphics profiles, Android 1K texture packaging, and a Blender artist-delivery validator. These are functional engineering foundations, not evidence of professional AAA sculpt quality, real performer mocap, MMO-scale throughput or a fully server-authoritative combat system. The online APK still requires the real HTTPS server origin and physical-device verification.
+
+## Domain and APK build gate
+
+- [x] Nginx HTTPS/WSS example and repository variable instructions are available in `docs/ANDROID_BUILD.md` and `ops/nginx/example-game-server.conf`.
+- [ ] A real controlled domain, DNS A/AAAA records, provider VPS, TLS certificate, firewall rules and `TM_ANDROID_SERVER_URL` Actions variable have been supplied and verified.
+- [ ] A rebuilt remote-origin APK has passed login, session-cookie, API, WSS movement and reconnect QA on a physical Android device.

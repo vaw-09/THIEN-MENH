@@ -14,12 +14,13 @@ test('simulation applies server tick movement, not client coordinates', () => {
   const world = new SimulationWorld({ speed: 5 });
   const player = world.addPlayer('a', { userId: 'u1', characterId: 'c1', name: 'Thiên Mệnh' }, 1000);
   world.tick(1000); // Establish the first server-tick timestamp before measuring elapsed movement.
-  assert.equal(world.applyMove('a', { sequence: 1, x: 1, z: 0 }, 1000).ok, true);
+  assert.equal(world.applyMove('a', { sequence: 1, x: 1, z: 0, sprint: false }, 1000).ok, true);
   world.tick(1100);
   assert.ok(Math.abs(player.x - 16.5) < 1e-9);
   assert.equal(player.z, 16);
-  assert.equal(world.applyMove('a', { sequence: 2, x: 1, z: 0, position: { x: 9999, z: 9999 } }, 1100).ok, true);
+  assert.equal(world.applyMove('a', { sequence: 2, x: 1, z: 0, sprint: true, position: { x: 9999, z: 9999 } }, 1100).ok, true);
   world.tick(1200);
+  assert.ok(player.x > 17.0, 'sprint is resolved using the server-side speed multiplier');
   assert.ok(player.x < 18);
   assert.ok(player.x <= world.bounds.maxX);
 });
@@ -27,10 +28,10 @@ test('simulation applies server tick movement, not client coordinates', () => {
 test('replayed, backwards and oversized sequence jumps are rejected', () => {
   const world = new SimulationWorld();
   world.addPlayer('a', { userId: 'u1', characterId: 'c1' });
-  assert.equal(world.applyMove('a', { sequence: 1, x: 0, z: 1 }).ok, true);
+  assert.equal(world.applyMove('a', { sequence: 1, x: 0, z: 1, sprint: false }).ok, true);
   assert.deepEqual(world.applyMove('a', { sequence: 1, x: 0, z: 1 }), { ok: false, reason: 'sequence' });
-  assert.equal(world.applyMove('a', { sequence: 100, x: 0, z: 1 }).reason, 'sequence');
-  assert.equal(world.applyMove('a', { sequence: 2, x: 3, z: 0 }).reason, 'vector');
+  assert.equal(world.applyMove('a', { sequence: 100, x: 0, z: 1, sprint: false }).reason, 'sequence');
+  assert.equal(world.applyMove('a', { sequence: 2, x: 3, z: 0, sprint: false }).reason, 'vector');
 });
 
 test('region mapping and area-of-interest snapshots are deterministic', () => {
@@ -53,7 +54,7 @@ test('region mapping and area-of-interest snapshots are deterministic', () => {
 test('idle movement expires and players remain inside server world bounds', () => {
   const world = new SimulationWorld({ speed: 50 });
   const player = world.addPlayer('a', { userId: 'u1', characterId: 'c1', x: 95, z: 63 }, 0);
-  world.applyMove('a', { sequence: 1, x: 1, z: 1 }, 0);
+  world.applyMove('a', { sequence: 1, x: 1, z: 1, sprint: false }, 0);
   world.tick(100);
   assert.ok(player.x <= 96 && player.z <= 64);
   world.tick(700);
@@ -62,3 +63,20 @@ test('idle movement expires and players remain inside server world bounds', () =
   assert.equal(player.x, x);
   assert.equal(player.z, z);
 });
+
+test('server-authoritative region teleport uses approved destinations and cooldown', () => {
+  const world = new SimulationWorld();
+  world.addPlayer('a', { userId: 'u1', characterId: 'c1' }, 1000);
+  assert.deepEqual(world.teleport('a', 'world_long_uyen', 1000), { ok: true, regionId: 'world_long_uyen' });
+  const player = world.players.get('a');
+  assert.equal(player.x, 80);
+  assert.equal(player.z, 16);
+  assert.equal(player.directionX, 0);
+  assert.equal(player.directionZ, 0);
+  assert.deepEqual(world.teleport('a', 'world_huyen_thiet', 2000), { ok: false, reason: 'cooldown' });
+  assert.deepEqual(world.teleport('a', 'unknown', 8000), { ok: false, reason: 'region' });
+  assert.deepEqual(world.teleport('a', 'world_huyen_thiet', 8000), { ok: true, regionId: 'world_huyen_thiet' });\n  assert.deepEqual(world.teleport('a', 'world_linh_tuyen', 15000), { ok: true, regionId: 'world_linh_tuyen' });\n  assert.equal(player.x, 8);\n  assert.equal(player.z, 24);\n  assert.equal(regionAt(player.x, player.z).id, 'world_thanh_van');
+  assert.equal(player.x, 80);
+  assert.equal(player.z, 48);
+});
+
