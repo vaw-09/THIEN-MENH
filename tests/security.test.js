@@ -17,7 +17,7 @@ await new Promise(resolve => probe.close(resolve));
 const origin = 'http://127.0.0.1:' + port;
 const child = spawn(process.execPath, ['server.js'], {
   cwd: root,
-  env: { ...process.env, NODE_ENV:'test', PORT:String(port), DB_FILE:database, CORS_ORIGINS:origin, TRUST_PROXY_HOPS:'0' },
+  env: { ...process.env, NODE_ENV:'test', PORT:String(port), DB_FILE:database, CORS_ORIGINS:origin, TRUST_PROXY_HOPS:'0', BETA_MAX_PLAYERS:'2' },
   stdio:['ignore','pipe','pipe']
 });
 let output = '';
@@ -51,6 +51,8 @@ test('sessions, CSRF, account isolation, server reward and one-time loot', async
     await Promise.race([new Promise(resolve=>child.once('exit',resolve)),sleep(2500)]);
     rmSync(temp,{recursive:true,force:true});
   });
+  const betaInitial=await api('/api/beta/status');
+  assert.deepEqual(betaInitial.json,{capacity:2,registered:0,remaining:2,full:false});
   const a=await api('/api/auth/register',{method:'POST',body:{username:'alpha_test',password:'A-long-passphrase-2026'}});
   assert.equal(a.status,201);
   assert.match(a.setCookie,/HttpOnly/i);
@@ -67,6 +69,9 @@ test('sessions, CSRF, account isolation, server reward and one-time loot', async
   const idA=charA.json.character.id;
   const b=await api('/api/auth/register',{method:'POST',body:{username:'beta_test',password:'Another-long-pass-2026'}});
   assert.equal(b.status,201);
+  const full=await api('/api/auth/register',{method:'POST',body:{username:'third_test',password:'Yet-another-long-pass-2026'}});
+  assert.equal(full.status,429);assert.equal(full.json.code,'BETA_FULL');
+  const betaFull=await api('/api/beta/status');assert.equal(betaFull.json.registered,2);assert.equal(betaFull.json.remaining,0);assert.equal(betaFull.json.full,true);
   const cookieB=b.setCookie.split(';')[0];
   const csrfB=(await api('/api/auth/csrf',{cookie:cookieB})).json.csrfToken;
   const charB=await api('/api/characters',{method:'POST',cookie:cookieB,csrf:csrfB,body:character('Nguyệt Ly')});
@@ -85,8 +90,14 @@ test('sessions, CSRF, account isolation, server reward and one-time loot', async
   let encounter=started.json.encounter;
   const forgedAction=await api('/api/game/encounters/'+encounter.id+'/action',{method:'POST',cookie:cookieA,csrf:csrfA,body:{sequence:1,type:'attack',damage:999999}});
   assert.equal(forgedAction.status,400);
+  const accountSecurity=await api('/api/account/security',{cookie:cookieA});
+  assert.ok(accountSecurity.json.events.some(e=>e.signal==='invalid_combat_payload'));
   const farMove=await api('/api/game/encounters/'+encounter.id+'/action',{method:'POST',cookie:cookieA,csrf:csrfA,body:{sequence:1,type:'move',x:0,z:-1,durationMs:250}});
   assert.equal(farMove.status,200);
+  assert.ok(farMove.json.combatEvent.serverElapsedMs<=250);
+  const replay=await api('/api/game/encounters/'+encounter.id+'/action',{method:'POST',cookie:cookieA,csrf:csrfA,body:{sequence:1,type:'move',x:0,z:-1,durationMs:250}});
+  assert.equal(replay.status,409);
+  assert.ok((await api('/api/account/security',{cookie:cookieA})).json.events.some(e=>e.signal==='combat_sequence_replay'));
   await sleep(130);
   const outOfRange=await api('/api/game/encounters/'+encounter.id+'/action',{method:'POST',cookie:cookieA,csrf:csrfA,body:{sequence:2,type:'attack'}});
   assert.equal(outOfRange.status,409);
@@ -115,6 +126,7 @@ test('sessions, CSRF, account isolation, server reward and one-time loot', async
   const equip=await api('/api/game/equipment',{method:'POST',cookie:cookieA,csrf:csrfA,body:{characterId:idA,itemId:item.id,slot:item.slot}});
   assert.equal(equip.status,200);
   assert.equal((await api('/api/admin/metrics',{cookie:cookieB})).status,403);
+  assert.equal((await api('/api/admin/anti-cheat',{cookie:cookieB})).status,403);
   assert.equal((await api('/api/auth/logout',{method:'POST',cookie:cookieA,csrf:csrfA})).status,200);
   assert.equal((await api('/api/auth/me',{cookie:cookieA})).status,401);
 });

@@ -13,6 +13,8 @@ import { dirname, resolve, sep } from 'node:path';
 
 process.umask(0o077);
 const PORT = Number(process.env.PORT || 8787);
+const BETA_MAX_PLAYERS = Math.max(1, Math.min(100, Number.parseInt(process.env.BETA_MAX_PLAYERS || '100', 10) || 100));
+const SELF_HEAL_INTERVAL_MS = Math.max(60000, Number.parseInt(process.env.SELF_HEAL_INTERVAL_MS || '300000', 10) || 300000);
 const PROD = process.env.NODE_ENV === 'production';
 const TTL = 7 * 24 * 60 * 60 * 1000;
 const COOKIE = PROD ? '__Host-tm_session' : 'tm_session';
@@ -43,7 +45,10 @@ db.exec([
   "CREATE TABLE IF NOT EXISTS game_event_limits(character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE, window_key TEXT NOT NULL, event_count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(character_id,window_key))",
   "CREATE TABLE IF NOT EXISTS loot_drops(id TEXT PRIMARY KEY, character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE, item_json TEXT NOT NULL, expires_at INTEGER NOT NULL, claimed_at INTEGER)",
   "CREATE TABLE IF NOT EXISTS combat_encounters(id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE, enemy_id TEXT NOT NULL, state_json TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('active','victory','defeat','expired')), created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)",
-  "CREATE INDEX IF NOT EXISTS idx_combat_encounters_owner ON combat_encounters(user_id,character_id,status,expires_at)"
+  "CREATE INDEX IF NOT EXISTS idx_combat_encounters_owner ON combat_encounters(user_id,character_id,status,expires_at)",
+  "CREATE TABLE IF NOT EXISTS anti_cheat_events(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,character_id TEXT,encounter_id TEXT,signal TEXT NOT NULL,severity INTEGER NOT NULL,metadata_json TEXT NOT NULL,created_at INTEGER NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS idx_anti_cheat_owner_time ON anti_cheat_events(user_id,created_at)",
+  "CREATE TABLE IF NOT EXISTS anti_cheat_state(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,window_started_at INTEGER NOT NULL,strike_count INTEGER NOT NULL DEFAULT 0,restricted_until INTEGER NOT NULL DEFAULT 0,updated_at INTEGER NOT NULL)"
 ].join(';'));
 if (!db.pragma('table_info(users)').some(c => c.name === 'role')) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'");
 
@@ -158,6 +163,26 @@ function csrf(req,res,next){
   next();
 }
 const role=(...roles)=>(req,res,next)=>roles.includes(req.user.role)?next():res.status(403).json({error:'Không đủ quyền.'});
+function recordAntiCheat(userId,signal,{characterId=null,encounterId=null,severity=1,metadata={}}={}){
+  const now=Date.now(),safeSeverity=Math.max(1,Math.min(5,Number(severity)||1));
+  db.prepare('INSERT INTO anti_cheat_events(id,user_id,character_id,encounter_id,signal,severity,metadata_json,created_at) VALUES(?,?,?,?,?,?,?,?)')
+    .run(randomUUID(),userId,characterId,encounterId,String(signal).slice(0,64),safeSeverity,JSON.stringify(metadata).slice(0,1000),now);
+  const strikes=db.prepare('SELECT COUNT(*) AS n FROM anti_cheat_events WHERE user_id=? AND severity>=2 AND created_at>=?').get(userId,now-5*60*1000).n;
+  const current=db.prepare('SELECT restricted_until FROM anti_cheat_state WHERE user_id=?').get(userId);
+  const restrictedUntil=strikes>=8?Math.max(current?.restricted_until||0,now+60000):(current?.restricted_until||0);
+  db.prepare("INSERT INTO anti_cheat_state(user_id,window_started_at,strike_count,restricted_until,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET window_started_at=excluded.window_started_at,strike_count=excluded.strike_count,restricted_until=excluded.restricted_until,updated_at=excluded.updated_at")
+    .run(userId,now-5*60*1000,strikes,restrictedUntil,now);
+  return {strikes,restrictedUntil};
+}
+function combatRestriction(req,res){
+  const status=db.prepare('SELECT restricted_until FROM anti_cheat_state WHERE user_id=?').get(req.user.id);
+  if(status&&status.restricted_until>Date.now()){
+    res.setHeader('Retry-After',String(Math.ceil((status.restricted_until-Date.now())/1000)));
+    res.status(429).json({error:'Tạm khóa giao chiến do phát hiện nhiều lệnh bất thường. Có thể thử lại sau.',restrictedUntil:status.restricted_until});
+    return true;
+  }
+  return false;
+}
 const enemies={
  wolf:{xp:35,cooldown:8000,drop:.78,boss:false},
  moclin:{xp:42,cooldown:10000,drop:.8,boss:false},
@@ -210,14 +235,49 @@ app.get(['/', '/index.html'],(req,res,next)=>{
   try{let html=readFileSync(resolve(publicDir,'index.html'),'utf8');html=html.replace(/<script\b/gi,'<script nonce="'+res.locals.nonce+'"');res.type('html').send(html)}catch(e){next(e)}
 });
 app.use(express.static(publicDir,{index:false,dotfiles:'deny',maxAge:PROD?'1h':0}));
-app.get('/api/health',(_req,res)=>res.json({ok:true,service:'thien-menh-api',version:2}));
+const maintenanceState={lastRunAt:null,lastStatus:'starting',lastError:null};
+function runSafeMaintenance(){
+  const now=Date.now();
+  try{
+    db.transaction(()=>{
+      db.prepare("UPDATE combat_encounters SET status='expired',updated_at=? WHERE status='active' AND expires_at<=?").run(now,now);
+      db.prepare('DELETE FROM loot_drops WHERE expires_at<? OR (claimed_at IS NOT NULL AND claimed_at<?)').run(now,now-86400000);
+      db.prepare('DELETE FROM sessions WHERE (expires_at<? OR revoked_at IS NOT NULL) AND last_seen_at<?').run(now-30*86400000,now-30*86400000);
+      db.prepare('DELETE FROM anti_cheat_events WHERE created_at<?').run(now-90*86400000);
+      db.prepare('DELETE FROM anti_cheat_state WHERE restricted_until<? AND updated_at<?').run(now,now-90*86400000);
+    })();
+    db.pragma('wal_checkpoint(PASSIVE)');
+    maintenanceState.lastRunAt=now;maintenanceState.lastStatus='ok';maintenanceState.lastError=null;
+    return true;
+  }catch(error){
+    maintenanceState.lastRunAt=now;maintenanceState.lastStatus='degraded';maintenanceState.lastError=String(error.message||error).slice(0,240);
+    console.error('[self-heal] safe maintenance failed:',maintenanceState.lastError);
+    return false;
+  }
+}
+const integrity=db.pragma('quick_check');
+if(!integrity.length||integrity.some(row=>Object.values(row)[0]!=='ok'))throw new Error('SQLite integrity check failed; refusing to modify player data.');
+runSafeMaintenance();
+const maintenanceTimer=setInterval(runSafeMaintenance,SELF_HEAL_INTERVAL_MS);
+maintenanceTimer.unref();
+app.get('/api/health',(_req,res)=>res.status(maintenanceState.lastStatus==='ok'?200:503).json({ok:maintenanceState.lastStatus==='ok',service:'thien-menh-api',version:3,maintenance:{lastRunAt:maintenanceState.lastRunAt,status:maintenanceState.lastStatus}}));
+app.get('/api/beta/status',(_req,res)=>{
+  const registered=db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
+  res.setHeader('Cache-Control','no-store');
+  res.json({capacity:BETA_MAX_PLAYERS,registered,remaining:Math.max(0,BETA_MAX_PLAYERS-registered),full:registered>=BETA_MAX_PLAYERS});
+});
 app.post('/api/auth/register',registerLimit,async(req,res)=>{
   const p=registerSchema.safeParse(req.body);
   if(!p.success||Buffer.byteLength(p.data?.password||'','utf8')>72)return res.status(400).json({error:'Tên tài khoản không hợp lệ hoặc mật khẩu cần ít nhất 12 ký tự.'});
   const username=p.data.username.toLowerCase();
   try{
     const id=randomUUID(),hash=await argon2.hash(p.data.password.normalize('NFKC'),argonOptions);
-    db.prepare("INSERT INTO users(id,username,password_hash,role,created_at) VALUES(?,?,?,'user',?)").run(id,username,hash,Date.now());
+    const admitted=db.transaction(()=>{
+      if(db.prepare('SELECT COUNT(*) AS n FROM users').get().n>=BETA_MAX_PLAYERS)return false;
+      db.prepare("INSERT INTO users(id,username,password_hash,role,created_at) VALUES(?,?,?,'user',?)").run(id,username,hash,Date.now());
+      return true;
+    })();
+    if(!admitted)return res.status(429).json({error:'Đợt beta đã đủ 100 tài khoản. Hãy đăng ký khi có suất mới.',code:'BETA_FULL',capacity:BETA_MAX_PLAYERS});
     const csrfToken=issueSession(id,res);
     res.status(201).json({user:{id,username,role:'user'},csrfToken});
   }catch(e){if(String(e.code||'').includes('CONSTRAINT'))return res.status(409).json({error:'Tên tài khoản đã được sử dụng.'});res.status(500).json({error:'Không thể tạo tài khoản lúc này.'})}
@@ -293,7 +353,23 @@ app.delete('/api/characters/:id',auth,csrf,(req,res)=>{
   if(!r.changes)return res.status(404).json({error:'Không tìm thấy nhân vật.'});
   res.json({ok:true});
 });
-app.get('/api/admin/metrics',auth,role('admin'),(_req,res)=>res.json({users:db.prepare('SELECT COUNT(*) AS n FROM users').get().n,characters:db.prepare('SELECT COUNT(*) AS n FROM characters').get().n}));
+app.get('/api/admin/metrics',auth,role('admin'),(_req,res)=>res.json({
+  users:db.prepare('SELECT COUNT(*) AS n FROM users').get().n,
+  characters:db.prepare('SELECT COUNT(*) AS n FROM characters').get().n,
+  beta:{capacity:BETA_MAX_PLAYERS,registered:db.prepare('SELECT COUNT(*) AS n FROM users').get().n},
+  antiCheat:{events24h:db.prepare('SELECT COUNT(*) AS n FROM anti_cheat_events WHERE created_at>?').get(Date.now()-86400000).n,restricted:db.prepare('SELECT COUNT(*) AS n FROM anti_cheat_state WHERE restricted_until>?').get(Date.now()).n},
+  maintenance:maintenanceState
+}));
+app.get('/api/admin/anti-cheat',auth,role('admin'),(req,res)=>{
+  const limit=Math.max(1,Math.min(100,Number.parseInt(req.query.limit||'50',10)||50));
+  const events=db.prepare('SELECT id,user_id AS userId,character_id AS characterId,encounter_id AS encounterId,signal,severity,metadata_json AS metadata,created_at AS createdAt FROM anti_cheat_events ORDER BY created_at DESC LIMIT ?').all(limit).map(x=>({...x,metadata:JSON.parse(x.metadata)}));
+  res.json({events});
+});
+app.get('/api/account/security',auth,(req,res)=>{
+  const status=db.prepare('SELECT strike_count AS strikes,restricted_until AS restrictedUntil,updated_at AS updatedAt FROM anti_cheat_state WHERE user_id=?').get(req.user.id)||{strikes:0,restrictedUntil:0,updatedAt:null};
+  const events=db.prepare('SELECT signal,severity,created_at AS createdAt FROM anti_cheat_events WHERE user_id=? ORDER BY created_at DESC LIMIT 20').all(req.user.id);
+  res.setHeader('Cache-Control','no-store').json({status,events});
+});
 app.get('/api/game/state',auth,gameLimit,(req,res)=>{
   const cid=String(req.query.characterId||'');
   if(!z.string().uuid().safeParse(cid).success)return res.status(400).json({error:'characterId không hợp lệ.'});
@@ -302,6 +378,7 @@ app.get('/api/game/state',auth,gameLimit,(req,res)=>{
 });
 
 app.post('/api/game/encounters',auth,csrf,combatLimit,(req,res)=>{
+  if(combatRestriction(req,res))return;
   const p=encounterStartSchema.safeParse(req.body);
   if(!p.success)return res.status(400).json({error:'Dữ liệu mở giao chiến không hợp lệ.'});
   const profile=combatProfiles[p.data.enemyId];
@@ -333,8 +410,13 @@ app.get('/api/game/encounters/:id',auth,combatLimit,(req,res)=>{
   res.json({encounter:combatView(row,JSON.parse(row.state_json))});
 });
 app.post('/api/game/encounters/:id/action',auth,csrf,combatLimit,(req,res)=>{
+  if(combatRestriction(req,res))return;
   const p=combatActionSchema.safeParse(req.body);
-  if(!p.success)return res.status(400).json({error:'Lệnh chiến đấu không hợp lệ.'});
+  if(!p.success){
+    const suspicious=['damage','xp','loot','rarity','hp','position','teleport'].some(key=>Object.hasOwn(req.body||{},key));
+    recordAntiCheat(req.user.id,'invalid_combat_payload',{severity:suspicious?3:1,metadata:{keys:Object.keys(req.body||{}).slice(0,16)}});
+    return res.status(400).json({error:'Lệnh chiến đấu không hợp lệ.'});
+  }
   const result=db.transaction(()=>{
     const row=db.prepare('SELECT id,user_id,character_id,enemy_id,state_json,status,expires_at FROM combat_encounters WHERE id=? AND user_id=?').get(req.params.id,req.user.id);
     if(!row)return {code:404,error:'Không tìm thấy giao chiến.'};
@@ -346,14 +428,24 @@ app.post('/api/game/encounters/:id/action',auth,csrf,combatLimit,(req,res)=>{
     }
     const profile=combatProfiles[row.enemy_id],st=JSON.parse(row.state_json),a=p.data;
     if(!profile)return {code:400,error:'Cấu hình yêu thú không hợp lệ.'};
-    if(a.sequence!==st.sequence+1)return {code:409,error:'Sai thứ tự lệnh; hãy đồng bộ trạng thái máy chủ.',encounter:combatView(row,st)};
-    if(now-st.lastActionAt<120)return {code:429,error:'Lệnh chiến đấu quá nhanh.'};
+    if(a.sequence!==st.sequence+1){
+      recordAntiCheat(req.user.id,a.sequence<=st.sequence?'combat_sequence_replay':'combat_sequence_gap',{characterId:row.character_id,encounterId:row.id,severity:a.sequence<=st.sequence?2:1,metadata:{received:a.sequence,expected:st.sequence+1}});
+      return {code:409,error:'Sai thứ tự lệnh; hãy đồng bộ trạng thái máy chủ.',encounter:combatView(row,st)};
+    }
+    if(now-st.lastActionAt<120){
+      recordAntiCheat(req.user.id,'combat_action_rate',{characterId:row.character_id,encounterId:row.id,severity:2,metadata:{elapsedMs:now-st.lastActionAt}});
+      return {code:429,error:'Lệnh chiến đấu quá nhanh.'};
+    }
     const distance=horizontalDistance(st.player.position,st.enemy.position);
     let damage=0,event=null,enemyAction=null;
     if(a.type==='move'){
-      const len=Math.hypot(a.x,a.z);
-      if(len>0){const step=6.5*(a.durationMs/1000);st.player.position[0]=Math.max(-500,Math.min(500,st.player.position[0]+a.x/len*step));st.player.position[2]=Math.max(-500,Math.min(500,st.player.position[2]+a.z/len*step));}
-      event={type:'move',distance:horizontalDistance(st.player.position,st.enemy.position)};
+      const len=Math.hypot(a.x,a.z),serverElapsedMs=Math.max(0,Math.min(250,now-st.lastActionAt));
+      if(len>0&&serverElapsedMs>0){
+        const step=6.5*(serverElapsedMs/1000);
+        st.player.position[0]=Math.max(-500,Math.min(500,st.player.position[0]+a.x/len*step));
+        st.player.position[2]=Math.max(-500,Math.min(500,st.player.position[2]+a.z/len*step));
+      }
+      event={type:'move',distance:horizontalDistance(st.player.position,st.enemy.position),serverElapsedMs,serverSpeed:6.5};
     }else if(a.type==='attack'){
       if(now<st.cooldowns.attack)return {code:429,error:'Đòn đánh thường đang hồi chiêu.'};
       if(distance>3.6)return {code:409,error:'Mục tiêu nằm ngoài tầm đánh.'};
