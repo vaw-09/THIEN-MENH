@@ -1,6 +1,6 @@
 'use strict';
-const CACHE='thien-menh-static-v8';
-const SHELL=['/','/index.html','/manifest.webmanifest','/icon.svg','/combat-client.js','/game-v7/manifest.json'];
+const CACHE='thien-menh-static-v9-portal';
+const SHELL=['/','/index.html','/manifest.webmanifest','/icon.svg','/combat-client.js','/portal.js','/game-v7/manifest.json'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(SHELL);await self.skipWaiting()})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith('thien-menh-static-')&&key!==CACHE)await caches.delete(key);await self.clients.claim()})()));
 self.addEventListener('fetch',event=>{

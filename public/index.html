@@ -3,72 +3,68 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#071522">
-<meta name="description" content="THIÊN MỆNH — hành trình tu tiên hành động 3D trên PC, mobile và trình duyệt.">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/icon.svg" type="image/svg+xml">
-<title>THIÊN MỆNH — Immortal Path</title>
+<meta name="theme-color" content="#07131d">
+<meta name="description" content="THIÊN MỆNH — cổng đăng nhập và sảnh tiên hiệp trên mobile và PC.">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg" type="image/svg+xml">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>THIÊN MỆNH — Cổng Tiên Môn</title>
 <style>
-:root{color-scheme:dark;background:#071522;color:#ead9b1;font:15px system-ui,sans-serif}
-*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#071522}
-main{min-height:100svh;display:grid;place-items:center;text-align:center;padding:24px}
-section{width:min(100%,560px);padding:36px 24px;border:1px solid #29434a;border-radius:24px;background:radial-gradient(ellipse at 50% 0%,#174c4b55,transparent 65%),#0a1c29;box-shadow:0 24px 90px #0008}
-h1{letter-spacing:.2em;color:#ecd49c;font-size:clamp(1.7rem,7vw,3rem);margin:0 0 12px}
-p{line-height:1.7;color:#adc0c7;margin:10px auto;max-width:38rem}
-#status{min-height:3em}small{color:#78949f}
-.track{height:4px;background:#1d3941;border-radius:99px;overflow:hidden;margin:24px auto 14px;max-width:260px}
-#progress{height:100%;width:8%;background:linear-gradient(90deg,#5eaaa0,#ecd49c);transition:width .2s}
+:root{color-scheme:dark;--ink:#07131d;--jade:#6ba99c;--gold:#d4b16f;--hi:#f4dfaa;--paper:#e8dfc8;--line:rgba(197,178,126,.25);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--ink);color:var(--paper)}body{min-height:100svh;overflow-x:hidden}button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--hi);outline-offset:3px}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}.ambience{position:fixed;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,#040d1418,#040d141a 48%,#040c1870),linear-gradient(0deg,#040b17d9,transparent 40%,#030a104d)}
+.portal{position:relative;z-index:2;min-height:100svh;display:flex;flex-direction:column;padding:max(20px,env(safe-area-inset-top)) clamp(18px,4vw,64px) max(18px,env(safe-area-inset-bottom))}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:18px}.brand{display:flex;align-items:center;gap:13px}.seal{width:43px;height:43px;border:1px solid #d5b570b3;border-radius:50%;display:grid;place-items:center;color:var(--hi);background:#0818208c;box-shadow:0 0 30px #d0a85a19}.brand-name{font-size:12px;letter-spacing:.25em;color:var(--hi);font-weight:700}.brand-sub{font-size:9px;letter-spacing:.22em;color:#9cb1b1;margin-top:2px}
+.realm-status{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:999px;padding:8px 13px;background:#071722aa;backdrop-filter:blur(12px);font-size:10px;letter-spacing:.12em;color:#bed0c7}.dot{width:7px;height:7px;border-radius:50%;background:#79c6a3;box-shadow:0 0 12px #79c6a3}.realm-status strong{color:var(--hi);font-weight:600}
+.main-grid{flex:1;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(340px,.75fr);align-items:center;gap:clamp(26px,6vw,100px);width:min(1440px,100%);margin:auto}.story{padding:40px 0 54px;max-width:730px}.eyebrow{display:flex;align-items:center;gap:13px;color:var(--gold);font-size:10px;font-weight:700;letter-spacing:.28em}.eyebrow:before{content:"";width:42px;height:1px;background:linear-gradient(90deg,transparent,var(--gold))}
+h1{font-family:"Noto Serif",Georgia,serif;font-size:clamp(68px,10vw,150px);line-height:.91;letter-spacing:.12em;font-weight:500;margin:27px 0 20px;color:#eee4c9;text-shadow:0 10px 50px #0009}h1 span{display:block;color:var(--hi);font-size:.72em;letter-spacing:.38em;margin-top:12px;text-shadow:0 0 45px #d9b97533}
+.story-copy{max-width:540px;color:#b7c8c4;font-size:clamp(14px,1.3vw,17px);line-height:1.9;margin:24px 0}.story-quote{border-left:1px solid #d3b36fb3;padding:7px 0 7px 17px;color:#d7c9a8;font-family:Georgia,serif;font-style:italic;font-size:14px}
+.story-meta{display:flex;gap:30px;margin-top:45px;flex-wrap:wrap}.meta-item{display:grid;gap:3px}.meta-label{font-size:9px;letter-spacing:.2em;color:#829d9d}.meta-value{font-family:Georgia,serif;font-size:17px;color:#e2d5b7}
+.auth-wrap{width:100%;max-width:470px;justify-self:end}.auth-card{position:relative;overflow:hidden;border:1px solid #cdb17661;border-radius:22px;padding:clamp(22px,3vw,36px);background:linear-gradient(145deg,#102731f0,#05121bf2 72%);box-shadow:0 28px 100px #0008,0 0 70px #b58a4320;backdrop-filter:blur(24px)}.auth-card:before{content:"";position:absolute;left:18px;right:18px;top:0;height:1px;background:linear-gradient(90deg,transparent,#d8bb7b,transparent)}
+.card-kicker{font-size:9px;letter-spacing:.26em;color:var(--jade);font-weight:700}.card-title{font-family:Georgia,serif;font-size:26px;font-weight:500;color:var(--hi);margin:7px 0 3px}.card-sub{font-size:12px;color:#9cb0b2;margin:0 0 24px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;background:#06141e;border:1px solid #233c43;border-radius:11px;margin-bottom:22px}.tab{border:0;border-radius:8px;background:transparent;color:#8ea5a6;padding:10px 8px;font-size:12px;letter-spacing:.06em}.tab[aria-selected=true]{background:linear-gradient(120deg,#234b49,#183b3d);color:#f3e5c4;box-shadow:inset 0 0 0 1px #769b8060}
+.field{display:grid;gap:7px;margin:13px 0}.field label{font-size:10px;letter-spacing:.13em;color:#b3c4bc}.field input,.field select{width:100%;min-height:47px;padding:12px 14px;border:1px solid #355158;border-radius:10px;background:#030e16bf;color:#f0e6cf;outline:none}.field input::placeholder{color:#647f85}.field input:focus,.field select:focus{border-color:#c5a76c;box-shadow:0 0 0 3px #c5a76c18}
+.pass-row{display:grid;grid-template-columns:1fr auto;gap:8px}.reveal-pass{border:1px solid #355158;border-radius:10px;background:#102b35;color:#c9b987;padding:0 13px;font-size:11px}
+.primary{width:100%;min-height:49px;border:1px solid #e0c486;border-radius:10px;background:linear-gradient(110deg,#9b7842,#d1ad6d 55%,#a27c45);color:#1b1b16;font-weight:800;letter-spacing:.12em;margin-top:14px;box-shadow:0 9px 30px #b28a462b;transition:transform .18s}.primary:active{transform:translateY(1px)}.primary:disabled{opacity:.48;cursor:not-allowed;filter:grayscale(.55)}.secondary{border:1px solid #42605e;border-radius:10px;background:#102c34;color:#d8dfc9;padding:11px 14px;font-size:11px}
+.form-note{min-height:22px;margin:13px 0 0;color:#9fb7b4;font-size:11px;line-height:1.6}.form-note.error{color:#f1a69a}.form-note.success{color:#9bd5b0}.form-foot{margin-top:17px;padding-top:15px;border-top:1px solid #294149;color:#718f95;font-size:10px;line-height:1.6}.hidden{display:none!important}
+.lobby-head{display:flex;justify-content:space-between;align-items:flex-start;gap:15px}.user-chip{font-size:10px;color:#a8bfba;background:#091a24;border:1px solid #34504e;border-radius:999px;padding:7px 11px}.character-card{margin:20px 0 14px;padding:17px;border:1px solid #48625a;border-radius:15px;background:radial-gradient(ellipse at 80% 5%,#8d74431f,transparent 60%),#071b25}
+.character-top{display:flex;justify-content:space-between;gap:12px;align-items:center}.character-title{font-family:Georgia,serif;font-size:23px;color:#f0dfb5}.character-class{font-size:9px;letter-spacing:.16em;color:#7eaaa0}.stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:17px}.stat{padding:10px 8px;border:1px solid #2e4a50;border-radius:9px;background:#081721}.stat b{display:block;color:#e4c783;font-family:Georgia,serif;font-size:17px}.stat span{font-size:9px;letter-spacing:.1em;color:#7e9c9c}
+.lobby-actions{display:grid;grid-template-columns:1fr auto;gap:9px}.lobby-actions .primary{margin:0}.lobby-bottom{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:15px}.plain-action{border:0;background:transparent;color:#91aaa8;text-decoration:underline;text-underline-offset:3px;font-size:10px;padding:6px}.char-create{padding:16px;border:1px solid #3d5756;border-radius:13px;background:#081922;margin-top:14px}.char-create h3{font-family:Georgia,serif;font-weight:500;color:#dfc78e;margin:0 0 10px}
+.footer{display:flex;justify-content:space-between;align-items:center;gap:15px;color:#6e898d;font-size:9px;letter-spacing:.1em;margin-top:25px}.footer a{color:#94aaa3;text-decoration:none}
+@media(max-width:850px){.portal{padding:16px 16px max(16px,env(safe-area-inset-bottom))}.main-grid{grid-template-columns:1fr;gap:0;width:min(620px,100%);align-content:center}.story{padding:38px 0 18px}.story h1{font-size:clamp(54px,15vw,88px);margin:18px 0 11px}.story-copy{font-size:13px;line-height:1.65;margin:12px 0}.story-quote,.story-meta{display:none}.auth-wrap{justify-self:center;max-width:480px}.auth-card{padding:22px}.realm-status{font-size:9px}.footer{margin-top:15px}}
+@media(max-height:780px) and (min-width:851px){.main-grid{gap:30px}.story{padding:22px 0}.story h1{font-size:clamp(65px,8vw,110px);margin:18px 0}.story-meta{margin-top:25px}.auth-card{padding:23px}.field{margin:9px 0}.card-sub{margin-bottom:16px}}
+@media(max-width:390px){.brand-name{font-size:10px}.realm-status{padding:7px 9px;gap:6px}.realm-status .server-label{display:none}.story-copy{font-size:12px}.auth-card{padding:18px}.stats-grid{gap:5px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
-<main><section><h1>THIÊN MỆNH</h1><p id="status" role="status" aria-live="polite">Đang khai mở tiên đồ…</p><div class="track"><div id="progress"></div></div><small>THE IMMORTAL PATH · PC / MOBILE / WEB</small></section></main>
-<script>
-(async()=>{
-  const status=document.getElementById('status'),progress=document.getElementById('progress');
-  const nonce=document.currentScript?.nonce||'';
-  const set=(message,value)=>{if(status)status.textContent=message;if(progress)progress.style.width=Math.max(8,Math.min(100,value))+'%'};
-  try{
-    set('Đang kiểm tra bản game…',12);
-    const root=new URL('/game-v7/',location.origin);
-    const mr=await fetch(new URL('manifest.json',root),{cache:'no-store',credentials:'same-origin'});
-    if(!mr.ok)throw new Error('Không đọc được manifest game ('+mr.status+').');
-    const m=await mr.json();
-    if(m.release!=='V7'||m.format!=='gzip+base64'||!Number.isInteger(m.parts)||m.parts<1||m.parts>16||m.source_bytes>8_000_000)throw new Error('Manifest game không hợp lệ.');
-    set('Đang tải dữ liệu thế giới…',24);
-    const pieces=await Promise.all(Array.from({length:m.parts},async(_,i)=>{
-      const name='part-'+String(i).padStart(2,'0')+'.gz.b64';
-      const r=await fetch(new URL(name,root),{cache:'force-cache',credentials:'same-origin'});
-      if(!r.ok)throw new Error('Không tải được '+name+' ('+r.status+').');
-      return (await r.text()).trim();
-    }));
-    const encoded=pieces.join('');
-    if(encoded.length!==m.base64_chars)throw new Error('Kích thước dữ liệu nén không khớp manifest.');
-    if(typeof DecompressionStream==='undefined')throw new Error('Trình duyệt chưa hỗ trợ giải nén gzip an toàn. Hãy cập nhật Chrome, Edge hoặc Safari.');
-    const binary=atob(encoded),compressed=new Uint8Array(binary.length);
-    for(let i=0;i<binary.length;i++)compressed[i]=binary.charCodeAt(i);
-    if(compressed.byteLength!==m.compressed_bytes)throw new Error('Kích thước gói nén không hợp lệ.');
-    set('Đang giải nén và xác minh…',68);
-    const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
-    const bytes=new Uint8Array(await new Response(stream).arrayBuffer());
-    if(bytes.byteLength!==m.source_bytes)throw new Error('Kích thước source không khớp manifest.');
-    const digest=await crypto.subtle.digest('SHA-256',bytes);
-    const hex=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
-    if(hex!==m.sha256)throw new Error('Kiểm tra toàn vẹn SHA-256 thất bại.');
-    const html=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
-    if(!/<html[\s>]/i.test(html)||!/<body[\s>]/i.test(html))throw new Error('Cấu trúc game không hợp lệ.');
-    const safeNonce=String(nonce).replace(/[^A-Za-z0-9+/=_-]/g,'');
-    const bridge='<script nonce="'+safeNonce+'" src="/combat-client.js"><\/script>';
-    const boot=html.replace(/<\/body\s*>/i,bridge+'</body>');
-    set('Đang khởi tạo thế giới…',90);
-    document.open();document.write(boot);document.close();
-  }catch(error){
-    console.error('[THIEN-MENH loader]',error);
-    set('Không thể tải game: '+(error?.message||'Lỗi không xác định.'),100);
-  }
-})();
-</script>
-</body>
-</html>
+<canvas id="sky" aria-hidden="true"></canvas><div class="ambience"></div>
+<div class="portal">
+<header class="topbar">
+ <div class="brand"><div class="seal" aria-hidden="true"><svg viewBox="0 0 44 44" width="28" height="28" fill="none"><path d="M22 3 39 22 22 41 5 22 22 3Z" stroke="currentColor" stroke-width="1.1"/><path d="M22 9v26M9 22h26M14 14l16 16M30 14 14 30" stroke="currentColor" stroke-width=".7" opacity=".75"/><circle cx="22" cy="22" r="5" stroke="currentColor"/></svg></div><div><div class="brand-name">THIÊN MỆNH</div><div class="brand-sub">THE IMMORTAL PATH</div></div></div>
+ <div class="realm-status"><span class="dot" id="server-dot"></span><span class="server-label" id="server-label">THIÊN GIỚI</span><strong id="beta-count">ĐANG KIỂM TRA…</strong></div>
+</header>
+<main class="main-grid">
+<section class="story" aria-label="Giới thiệu thế giới"><div class="eyebrow">KHAI MỞ TIÊN ĐỒ · MÙA THỬ NGHIỆM</div>
+<h1>THIÊN<span>MỆNH</span></h1><p class="story-copy">Một kiếm định thiên cơ. Một niệm nghịch trường sinh. Bước qua cổng tiên môn, viết nên đạo lộ của chính mình giữa cửu châu rộng lớn.</p>
+<div class="story-quote">“Thiên mệnh do ta, tiên lộ tự khai.”</div>
+<div class="story-meta"><div class="meta-item"><span class="meta-label">CẢNH GIỚI</span><span class="meta-value">Luyện Khí · Trúc Cơ</span></div><div class="meta-item"><span class="meta-label">ĐẠI THẾ</span><span class="meta-value">Cửu Châu · Long Uyên</span></div><div class="meta-item"><span class="meta-label">NỀN TẢNG</span><span class="meta-value">Mobile · PC · Web</span></div></div></section>
+<section class="auth-wrap"><div class="auth-card">
+<section id="auth-view"><div class="card-kicker">CỔNG TIÊN MÔN · AUTHENTICATION</div><h2 class="card-title" id="auth-title">Trở về tiên môn</h2><p class="card-sub" id="auth-sub">Đăng nhập để tiếp tục hành trình tu luyện.</p>
+<div class="tabs" role="tablist" aria-label="Tài khoản"><button class="tab" type="button" role="tab" data-mode="login" aria-selected="true">ĐĂNG NHẬP</button><button class="tab" type="button" role="tab" data-mode="register" aria-selected="false">TẠO TÀI KHOẢN</button></div>
+<form id="auth-form" novalidate><div class="field"><label for="username">TÊN ĐẠO HỮU</label><input id="username" name="username" autocomplete="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9_.-]+" placeholder="Tên tài khoản" required></div>
+<div class="field"><label for="password">MẬT KHẨU</label><div class="pass-row"><input id="password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="72" placeholder="Ít nhất 12 ký tự" required><button class="reveal-pass" type="button" id="toggle-pass" aria-label="Hiện mật khẩu">HIỆN</button></div></div>
+<div class="field hidden" id="confirm-wrap"><label for="confirm">XÁC NHẬN MẬT KHẨU</label><input id="confirm" type="password" autocomplete="new-password" minlength="12" maxlength="72" placeholder="Nhập lại mật khẩu"></div>
+<button class="primary" id="auth-submit" type="submit">TIẾN NHẬP TIÊN MÔN</button></form>
+<p class="form-note" id="auth-note" role="status" aria-live="polite">Phiên đăng nhập được bảo vệ bằng cookie HttpOnly.</p><div class="form-foot">Beta giới hạn 100 tài khoản. Mật khẩu không được lưu trên thiết bị; dữ liệu phiên do máy chủ quản lý.</div></section>
+<section id="lobby-view" class="hidden"><div class="lobby-head"><div><div class="card-kicker">ĐẠO HỮU ĐÃ TRỞ VỀ</div><h2 class="card-title">Sảnh Tiên Môn</h2><p class="card-sub">Chọn chân thân và bước vào đại thế.</p></div><span class="user-chip" id="user-name">ĐẠO HỮU</span></div>
+<div class="character-card"><div class="character-top"><div><div class="character-class" id="character-class">KIẾM TU · NHÂN TỘC</div><div class="character-title" id="character-name">Chưa có nhân vật</div></div><span class="seal" aria-hidden="true">✦</span></div>
+<div class="field"><label for="character-select">CHÂN THÂN</label><select id="character-select"><option value="">Đang tải…</option></select></div>
+<div class="stats-grid"><div class="stat"><b id="stat-realm">—</b><span>CẢNH GIỚI</span></div><div class="stat"><b id="stat-xp">—</b><span>LINH LỰC / XP</span></div><div class="stat"><b id="stat-kills">—</b><span>CHIẾN TÍCH</span></div></div></div>
+<div class="lobby-actions"><button class="primary" id="enter-game" type="button">BƯỚC VÀO THẾ GIỚI</button><button class="secondary" id="refresh-lobby" type="button">↻</button></div>
+<div class="char-create hidden" id="create-panel"><h3>Tạo chân thân mới</h3><div class="field"><label for="new-name">ĐẠO HIỆU</label><input id="new-name" maxlength="18" minlength="2" placeholder="Tên nhân vật"></div><div class="field"><label for="new-gender">BẢN MỆNH</label><select id="new-gender"><option value="male">Nam kiếm tu · Thiên Mệnh</option><option value="female">Nữ kiếm tiên · Nguyệt Ly</option></select></div><button class="secondary" id="create-character" type="button">KHAI MỞ CHÂN THÂN</button></div>
+<div class="lobby-bottom"><button class="plain-action" id="toggle-create" type="button">+ Tạo nhân vật</button><button class="plain-action" id="logout" type="button">Đăng xuất</button></div>
+<p class="form-note" id="lobby-note" role="status" aria-live="polite">Đang đồng bộ trạng thái tài khoản…</p></section>
+</div><div class="footer"><span>V10 · BETA REALM</span><a href="https://github.com/vaw-09/THIEN-MENH" target="_blank" rel="noopener noreferrer">PROJECT ARCHIVE ↗</a></div></section>
+</main></div>
+<script defer src="/portal.js"></script>
+</body></html>
