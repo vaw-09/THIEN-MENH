@@ -24,7 +24,8 @@
     "termux:backup": "bash scripts/termux-backup.sh",
     "start:simulation": "node simulation-server.js",
     "dev:simulation": "node --watch simulation-server.js",
-    "assets:mobile": "python scripts/build_mobile_bundle.py --texture-size 1024"
+    "assets:mobile": "python scripts/build_mobile_bundle.py --texture-size 1024",
+    "export:game": "node scripts/export-v7-source.js"
   },
   "dependencies": {
     "argon2": "0.45.3",
