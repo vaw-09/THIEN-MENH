@@ -87,6 +87,7 @@ test('sessions, CSRF, account isolation, server reward and one-time loot', async
   assert.equal(forgedAction.status,400);
   const farMove=await api('/api/game/encounters/'+encounter.id+'/action',{method:'POST',cookie:cookieA,csrf:csrfA,body:{sequence:1,type:'move',x:0,z:-1,durationMs:250}});
   assert.equal(farMove.status,200);
+  await sleep(130);
   const outOfRange=await api('/api/game/encounters/'+encounter.id+'/action',{method:'POST',cookie:cookieA,csrf:csrfA,body:{sequence:2,type:'attack'}});
   assert.equal(outOfRange.status,409);
   const returnMove=await api('/api/game/encounters/'+encounter.id+'/action',{method:'POST',cookie:cookieA,csrf:csrfA,body:{sequence:2,type:'move',x:0,z:1,durationMs:250}});
