@@ -4,46 +4,69 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#071522">
+<meta name="description" content="THIÊN MỆNH — hành trình tu tiên hành động 3D trên PC, mobile và trình duyệt.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
 <title>THIÊN MỆNH — Immortal Path</title>
 <style>
-html,body{margin:0;min-height:100%;background:#071522;color:#ead9b1;font:15px system-ui,sans-serif}
-main{min-height:100vh;display:grid;place-items:center;text-align:center;padding:24px;box-sizing:border-box}
-h1{letter-spacing:.18em;color:#ecd49c}p{max-width:34rem;line-height:1.7;color:#adc0c7}
-small{color:#78949f}
+:root{color-scheme:dark;background:#071522;color:#ead9b1;font:15px system-ui,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#071522}
+main{min-height:100svh;display:grid;place-items:center;text-align:center;padding:24px}
+section{width:min(100%,560px);padding:36px 24px;border:1px solid #29434a;border-radius:24px;background:radial-gradient(ellipse at 50% 0%,#174c4b55,transparent 65%),#0a1c29;box-shadow:0 24px 90px #0008}
+h1{letter-spacing:.2em;color:#ecd49c;font-size:clamp(1.7rem,7vw,3rem);margin:0 0 12px}
+p{line-height:1.7;color:#adc0c7;margin:10px auto;max-width:38rem}
+#status{min-height:3em}small{color:#78949f}
+.track{height:4px;background:#1d3941;border-radius:99px;overflow:hidden;margin:24px auto 14px;max-width:260px}
+#progress{height:100%;width:8%;background:linear-gradient(90deg,#5eaaa0,#ecd49c);transition:width .2s}
 </style>
 </head>
 <body>
-<main><section><h1>THIÊN MỆNH</h1><p id="status">Đang khai mở tiên đồ…</p><small>Immortal Path · PC / Mobile</small></section></main>
+<main><section><h1>THIÊN MỆNH</h1><p id="status" role="status" aria-live="polite">Đang khai mở tiên đồ…</p><div class="track"><div id="progress"></div></div><small>THE IMMORTAL PATH · PC / MOBILE / WEB</small></section></main>
 <script>
 (async()=>{
-  const script=document.currentScript;
-  const nonce=script?.nonce||'';
-  const status=document.getElementById('status');
+  const status=document.getElementById('status'),progress=document.getElementById('progress');
+  const nonce=document.currentScript?.nonce||'';
+  const set=(message,value)=>{if(status)status.textContent=message;if(progress)progress.style.width=Math.max(8,Math.min(100,value))+'%'};
   try{
-    const root=new URL('./game-v7/',location.href);
-    const manifestResponse=await fetch(new URL('manifest.json',root),{cache:'no-store'});
-    if(!manifestResponse.ok)throw new Error('Không đọc được manifest game ('+manifestResponse.status+').');
-    const manifest=await manifestResponse.json();
-    if(manifest.release!=='V7'||!Number.isInteger(manifest.parts)||manifest.parts<1||manifest.parts>32)throw new Error('Manifest game không hợp lệ.');
-    const parts=await Promise.all(Array.from({length:manifest.parts},async(_,i)=>{
-      const name='source-'+String(i).padStart(2,'0')+'.txt';
-      const response=await fetch(new URL(name,root),{cache:'no-store'});
-      if(!response.ok)throw new Error('Không tải được source '+name+' ('+response.status+').');
-      return response.text();
+    set('Đang kiểm tra bản game…',12);
+    const root=new URL('/game-v7/',location.origin);
+    const mr=await fetch(new URL('manifest.json',root),{cache:'no-store',credentials:'same-origin'});
+    if(!mr.ok)throw new Error('Không đọc được manifest game ('+mr.status+').');
+    const m=await mr.json();
+    if(m.release!=='V7'||m.format!=='gzip+base64'||!Number.isInteger(m.parts)||m.parts<1||m.parts>16||m.source_bytes>8_000_000)throw new Error('Manifest game không hợp lệ.');
+    set('Đang tải dữ liệu thế giới…',24);
+    const pieces=await Promise.all(Array.from({length:m.parts},async(_,i)=>{
+      const name='part-'+String(i).padStart(2,'0')+'.gz.b64';
+      const r=await fetch(new URL(name,root),{cache:'force-cache',credentials:'same-origin'});
+      if(!r.ok)throw new Error('Không tải được '+name+' ('+r.status+').');
+      return (await r.text()).trim();
     }));
-    const html=parts.join('');
-    if(new TextEncoder().encode(html).length!==manifest.source_bytes)throw new Error('Kích thước source không khớp manifest.');
-    if(crypto?.subtle){
-      const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(html));
-      const hex=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
-      if(hex!==manifest.sha256)throw new Error('Kiểm tra toàn vẹn source thất bại.');
-    }
+    const encoded=pieces.join('');
+    if(encoded.length!==m.base64_chars)throw new Error('Kích thước dữ liệu nén không khớp manifest.');
+    if(typeof DecompressionStream==='undefined')throw new Error('Trình duyệt chưa hỗ trợ giải nén gzip an toàn. Hãy cập nhật Chrome, Edge hoặc Safari.');
+    const binary=atob(encoded),compressed=new Uint8Array(binary.length);
+    for(let i=0;i<binary.length;i++)compressed[i]=binary.charCodeAt(i);
+    if(compressed.byteLength!==m.compressed_bytes)throw new Error('Kích thước gói nén không hợp lệ.');
+    set('Đang giải nén và xác minh…',68);
+    const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const bytes=new Uint8Array(await new Response(stream).arrayBuffer());
+    if(bytes.byteLength!==m.source_bytes)throw new Error('Kích thước source không khớp manifest.');
+    const digest=await crypto.subtle.digest('SHA-256',bytes);
+    const hex=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+    if(hex!==m.sha256)throw new Error('Kiểm tra toàn vẹn SHA-256 thất bại.');
+    const html=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+    if(!/<html[\s>]/i.test(html)||!/<body[\s>]/i.test(html))throw new Error('Cấu trúc game không hợp lệ.');
     const safeNonce=String(nonce).replace(/[^A-Za-z0-9+/=_-]/g,'');
-    const gameHtml=html.replace(/<script\b/gi,`<script nonce="${safeNonce}"`);
-    document.open();document.write(gameHtml);document.close();
+    const bridge='<script nonce="'+safeNonce+'" src="/combat-client.js"><\\/script>';
+    const boot=html.replace(/<\\/body\\s*>/i,bridge+'</body>');
+    set('Đang khởi tạo thế giới…',90);
+    document.open();document.write(boot);document.close();
   }catch(error){
-    console.error(error);
-    if(status)status.textContent='Không thể tải game: '+error.message;
+    console.error('[THIEN-MENH loader]',error);
+    set('Không thể tải game: '+(error?.message||'Lỗi không xác định.'),100);
   }
 })();
 </script>

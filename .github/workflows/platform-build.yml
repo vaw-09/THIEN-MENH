@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Run security and game checks
@@ -31,6 +31,7 @@ jobs:
           npm run security:scan
           npm run verify:game
           npm test
+          npm audit --audit-level=high
       - name: Upload web game
         uses: actions/upload-artifact@v4
         with:
@@ -45,7 +46,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
+import { readFileSync, existsSync, writeFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -21,6 +21,12 @@ try {
   const canonical = readFileSync(resolve(root, 'src/game-v7.html'), 'utf8');
   if (canonical !== assembled) throw new Error('Deployed source does not match src/game-v7.html.');
 } catch (error) { if (error.code !== 'ENOENT') throw error; }
+const loader = readFileSync(resolve(root, 'public/index.html'), 'utf8');
+for (const token of ["part-","'.gz.b64'","DecompressionStream('gzip')","m.sha256","/combat-client.js"]) if (!loader.includes(token)) throw new Error('Public loader is missing required release support: '+token);
+if (!existsSync(resolve(root,'public/combat-client.js'))) throw new Error('Combat transport bridge is missing.');
+const bridge = readFileSync(resolve(root,'public/combat-client.js'),'utf8');
+for (const token of ["THIEN_MENH_COMBAT","/api/auth/csrf","X-CSRF-Token","startEncounter","claimLoot"]) if (!bridge.includes(token)) throw new Error('Combat bridge missing required API feature: '+token);
+if (bridge.includes('localStorage.setItem') || bridge.includes('damage:')) throw new Error('Combat bridge must not persist credentials or accept client-authored damage.');
 const scripts = [...assembled.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
 let checked = 0;
 for (let index = 0; index < scripts.length; index++) {
@@ -34,4 +40,4 @@ for (let index = 0; index < scripts.length; index++) {
   if (result.status !== 0) throw new Error('Inline script ' + index + ' failed syntax check:\n' + (result.stderr || result.stdout));
   checked++;
 }
-console.log('V7 source verified: ' + manifest.parts + ' chunks, ' + bytes.length + ' bytes, ' + checked + ' inline scripts.');
+console.log('V7 source verified: '+manifest.parts+' chunks, '+bytes.length+' bytes, '+checked+' inline scripts; V8 loader and combat bridge verified.');

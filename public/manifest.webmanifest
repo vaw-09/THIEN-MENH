@@ -1,0 +1,14 @@
+{
+  "id": "/",
+  "name": "THIÊN MỆNH — The Immortal Path",
+  "short_name": "THIÊN MỆNH",
+  "description": "Hành trình tu tiên hành động 3D trên PC, mobile và trình duyệt.",
+  "lang": "vi",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#071522",
+  "theme_color": "#071522",
+  "icons": [{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
