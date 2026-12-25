@@ -21,6 +21,11 @@ test('content catalogue has stable unique IDs for skills, pets, mounts and event
   assert.ok(world.events.every(event => event.status === 'planned'));
 });
 
+test('private Termux tunnel settings are ignored by Git', () => {
+  const ignore = readFileSync(new URL('../.gitignore', import.meta.url), 'utf8');
+  assert.match(ignore, /^\\.termux-tunnel\\.env$/m);
+});
+
 test('Canvas HUD and Termux online scripts pass syntax checks', () => {
   const js = spawnSync(process.execPath, ['--check', 'public/runtime/content-hud.js'], { encoding: 'utf8' });
   assert.equal(js.status, 0, js.stderr);
