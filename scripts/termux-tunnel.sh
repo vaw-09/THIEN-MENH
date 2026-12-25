@@ -1,0 +1,19 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -Eeuo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+[[ -n "$PREFIX" && -x "$PREFIX/bin/pkg" ]] || { echo "Run inside the official Termux app." >&2; exit 1; }
+[[ -f .termux-tunnel.env ]] || { echo "Run bash scripts/termux-configure-online.sh first." >&2; exit 1; }
+source .termux-tunnel.env
+[[ -n "$TERMUX_SSH_TARGET" ]] || { echo "Missing SSH target." >&2; exit 1; }
+if [[ -z "$TERMUX_SSH_PORT" ]]; then TERMUX_SSH_PORT=22; fi
+command -v ssh >/dev/null 2>&1 || { pkg install -y openssh; }
+echo "Reverse tunnel: $TERMUX_DOMAIN -> VPS Nginx -> this Termux device"
+echo "Only VPS loopback ports 18787/18790 are forwarded. Press Ctrl+C to stop."
+exec ssh -NT -p "$TERMUX_SSH_PORT" \
+  -o ExitOnForwardFailure=yes -o ServerAliveInterval=25 \
+  -o ServerAliveCountMax=3 -o TCPKeepAlive=yes \
+  -o StrictHostKeyChecking=ask \
+  -R 127.0.0.1:18787:127.0.0.1:8787 \
+  -R 127.0.0.1:18790:127.0.0.1:8790 \
+  "$TERMUX_SSH_TARGET"
