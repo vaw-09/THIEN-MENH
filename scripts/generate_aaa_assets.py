@@ -28,7 +28,7 @@ def taper(sc,n,y0,y1,r0,r1,c):
    a=math.tau*i/N;v.append([r*math.cos(a),y,r*math.sin(a)])
  for i in range(N):
   j=(i+1)%N;f.extend([[i,j,N+j],[i,N+j,N+i]])
- f.extend([list(range(N-1,-1,-1)),list(range(N,2*N))])
+ for i in range(1,N-1):\n  f.append([0,i+1,i]);f.append([N,N+i,N+i+1])
  put(sc,n,trimesh.Trimesh(vertices=v,faces=f),c)
 def tri(sc,n,p,c):
  m=trimesh.Trimesh(vertices=np.array(p,float),faces=[[0,1,2]],process=False);m.fix_normals();put(sc,n,m,c)
