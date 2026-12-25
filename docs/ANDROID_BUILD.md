@@ -17,6 +17,8 @@ When the variable is empty, the APK is a bundled preview shell. It can display b
 
 ## Install
 
-Download the artifact from the successful GitHub Actions Platform Build run, extract it, verify `SHA256SUMS.txt`, then install `THIEN_MENH_DEBUG.apk` on an Android test device. Enable Android's per-app permission to install unknown apps only for the installer you use; disable it again afterward.
+Download the artifact from the successful GitHub Actions Platform Build run, extract it, run `sha256sum -c SHA256SUMS.txt` from the extracted folder, then install `THIEN_MENH_DEBUG.apk` on an Android test device. Enable Android's per-app permission to install unknown apps only for the installer you use; disable it again afterward.
 
 The debug APK is not a Play signing release. Before Play distribution, configure protected upload/signing keys, release build type, privacy/data-safety disclosures, target SDK policy, app links, crash reporting, billing if any and a signed release review.
+
+The bundled MOBILE_BUILD_INFO.json records whether the APK uses `remote-origin` or `bundled-offline-shell`. The APK package does not embed the backend binary in either mode.

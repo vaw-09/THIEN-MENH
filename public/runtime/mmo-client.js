@@ -17,12 +17,12 @@ function connect(){
  let url;try{url=new URL(endpoint());url.searchParams.set('characterId',selected)}catch{setStatus('Địa chỉ mô phỏng không hợp lệ');return}
  setStatus('Đang kết nối tiên giới…');
  const ws=new WebSocket(url);state.socket=ws;
- ws.addEventListener('open',()=>{state.retry=0;setStatus('Đã kết nối mô phỏng');emit('open',{url:url.origin})});
+ ws.addEventListener('open',()=>{state.sequence=0;state.retry=0;setStatus('Đã kết nối mô phỏng');emit('open',{url:url.origin})});
  ws.addEventListener('message',event=>{
   if(typeof event.data!=='string'||event.data.length>262144)return;
   let packet;try{packet=JSON.parse(event.data)}catch{return}
   if(packet.type==='welcome')emit('welcome',packet);
-  else if(packet.type==='snapshot'){state.lastSnapshot=packet;emit('snapshot',packet)}
+  else if(packet.type==='snapshot'){state.lastSnapshot=packet;const nearby=Array.isArray(packet.players)?packet.players.filter(p=>!p.self).length:0;const label='Đã kết nối · '+nearby+' đạo hữu lân cận';if(state.status!==label)setStatus(label);emit('snapshot',packet)}
   else if(packet.type==='error')emit('error',packet);
  });
  ws.addEventListener('close',()=>{

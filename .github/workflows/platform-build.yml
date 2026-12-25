@@ -93,7 +93,7 @@ jobs:
           "$APKSIGNER" verify --verbose "$APK"
           mkdir -p dist/android-artifact
           cp "$APK" dist/android-artifact/THIEN_MENH_DEBUG.apk
-          sha256sum dist/android-artifact/THIEN_MENH_DEBUG.apk > dist/android-artifact/SHA256SUMS.txt
+          (cd dist/android-artifact && sha256sum THIEN_MENH_DEBUG.apk > SHA256SUMS.txt)
           cp dist/android-web/build-info.json dist/android-artifact/MOBILE_BUILD_INFO.json
       - name: Upload APK
         uses: actions/upload-artifact@v4

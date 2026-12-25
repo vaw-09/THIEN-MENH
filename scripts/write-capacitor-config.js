@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 const serverUrl = (process.env.TM_ANDROID_SERVER_URL || '').trim();
 const config = {
@@ -18,4 +18,12 @@ if (serverUrl) {
   config.server.cleartext = false;
 }
 writeFileSync('capacitor.config.json', JSON.stringify(config, null, 2) + '\n');
+const buildInfoPath = 'dist/android-web/build-info.json';
+if (existsSync(buildInfoPath)) {
+  const buildInfo = JSON.parse(readFileSync(buildInfoPath, 'utf8'));
+  buildInfo.server_mode = serverUrl ? 'remote-origin' : 'bundled-offline-shell';
+  buildInfo.server_origin = serverUrl ? new URL(serverUrl).origin : null;
+  buildInfo.backend_embedded = false;
+  writeFileSync(buildInfoPath, JSON.stringify(buildInfo, null, 2) + '\n');
+}
 console.log('Capacitor config written; mode=' + (serverUrl ? 'remote-origin' : 'bundled-offline-shell'));

@@ -18,6 +18,7 @@ const SNAPSHOT_EVERY = Math.max(1, Math.round(TICK_HZ / 10));
 const MAX_MESSAGES_PER_SECOND = 24;
 const world = new SimulationWorld({ maxPlayers: MAX_CONNECTIONS });
 const sockets = new Map();
+const activeCharacters = new Set();
 const db = new Database(DB_PATH, { readonly: true, fileMustExist: true, timeout: 5000 });
 db.pragma('busy_timeout=5000');
 const findSession = db.prepare(
@@ -87,6 +88,7 @@ server.on('upgrade', (req, socket, head) => {
   if (world.size >= MAX_CONNECTIONS) return rejectUpgrade(socket, 503, 'Simulation full');
   const identity = authenticate(req, characterId);
   if (!identity) return rejectUpgrade(socket, 401, 'Authentication required');
+  if (activeCharacters.has(identity.characterId)) return rejectUpgrade(socket, 409, 'Character already connected');
   wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws, req, identity));
 });
 
@@ -95,6 +97,7 @@ wss.on('connection', (socket, req, identity) => {
   const now = Date.now();
   try { world.addPlayer(connectionId, identity, now); }
   catch { socket.close(1013, 'Simulation full'); return; }
+  activeCharacters.add(identity.characterId);
   const state = { connectionId, identity, messageWindowAt: now, messageCount: 0, invalidMessages: 0, alive: true };
   sockets.set(connectionId, { socket, state });
   socket.on('pong', () => { state.alive = true; });
@@ -132,8 +135,9 @@ wss.on('connection', (socket, req, identity) => {
     state.invalidMessages += 1;
     if (state.invalidMessages >= 5) socket.close(1008, 'Invalid protocol');
   });
-  socket.on('close', () => { world.removePlayer(connectionId); sockets.delete(connectionId); });
-  socket.on('error', () => { world.removePlayer(connectionId); sockets.delete(connectionId); });
+  const cleanup = () => { world.removePlayer(connectionId); sockets.delete(connectionId); activeCharacters.delete(identity.characterId); };
+  socket.on('close', cleanup);
+  socket.on('error', cleanup);
   send(socket, { type: 'welcome', tickHz: TICK_HZ, tick: 0, player: { characterId: identity.characterId, name: identity.characterName } });
 });
 
