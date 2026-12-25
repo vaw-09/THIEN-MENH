@@ -33,6 +33,8 @@ jobs:
           node --check scripts/verify-game-source.js
           node --check scripts/self-heal.js
           node --check scripts/load-test-100.js
+          node --check public/portal.js
+          bash -n scripts/termux-install.sh scripts/termux-doctor.sh scripts/termux-start.sh scripts/termux-backup.sh
           node --check tests/security.test.js
           python -m py_compile scripts/generate_aaa_assets.py scripts/build_asset_pack.py scripts/verify_asset_pack.py
           npm run verify:game

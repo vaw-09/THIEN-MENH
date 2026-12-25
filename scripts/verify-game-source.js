@@ -22,7 +22,9 @@ try {
   if (canonical !== assembled) throw new Error('Deployed source does not match src/game-v7.html.');
 } catch (error) { if (error.code !== 'ENOENT') throw error; }
 const loader = readFileSync(resolve(root, 'public/index.html'), 'utf8');
-for (const token of ["part-","'.gz.b64'","DecompressionStream('gzip')","m.sha256","/combat-client.js"]) if (!loader.includes(token)) throw new Error('Public loader is missing required release support: '+token);
+const portal = readFileSync(resolve(root, 'public/portal.js'), 'utf8');
+for (const token of ['<canvas id="sky"','/portal.js','data-mode="login"','data-mode="register"','id="lobby-view"']) if (!loader.includes(token)) throw new Error('Login/lobby HTML missing required UI element: '+token);
+for (const token of ["'/game-v7/'","manifest.json","DecompressionStream('gzip')","m.sha256","/combat-client.js","/api/auth/login","/api/auth/register","/api/auth/logout","/api/characters","/api/game/state","credentials:'same-origin'"]) if (!portal.includes(token)) throw new Error('Portal missing required secure game-flow feature: '+token);
 if (!existsSync(resolve(root,'public/combat-client.js'))) throw new Error('Combat transport bridge is missing.');
 const bridge = readFileSync(resolve(root,'public/combat-client.js'),'utf8');
 for (const token of ["THIEN_MENH_COMBAT","/api/auth/csrf","X-CSRF-Token","startEncounter","claimLoot"]) if (!bridge.includes(token)) throw new Error('Combat bridge missing required API feature: '+token);
@@ -46,13 +48,10 @@ for (const asset of ['public/combat-client.js','public/sw.js']) {
   const result = spawnSync(process.execPath, ['--check', path], { encoding: 'utf8' });
   if (result.status !== 0) throw new Error(asset+' failed syntax check:\\n'+(result.stderr||result.stdout));
 }
-const inlineLoader = [...loader.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map(x=>x[1]).filter(Boolean);
-if (inlineLoader.length !== 1) throw new Error('Expected exactly one inline boot loader script.');
-const loaderPath = join(tmpdir(), 'tm-v8-loader-'+process.pid+'.js');
-writeFileSync(loaderPath, inlineLoader[0], {flag:'wx'});
-const loaderCheck = spawnSync(process.execPath, ['--check', loaderPath], {encoding:'utf8'});
-unlinkSync(loaderPath);
-if (loaderCheck.status !== 0) throw new Error('V8 inline loader syntax failed:\\n'+(loaderCheck.stderr||loaderCheck.stdout));
+if (!/<script\b[^>]*src=["']\/portal\.js["']/i.test(loader)) throw new Error('Login portal script is not linked.');
+const portalPath = resolve(root, 'public/portal.js');
+const portalCheck = spawnSync(process.execPath, ['--check', portalPath], {encoding:'utf8'});
+if (portalCheck.status !== 0) throw new Error('Portal script syntax failed:\n'+(portalCheck.stderr||portalCheck.stdout));
 const sw = readFileSync(resolve(root,'public/sw.js'),'utf8');
 if (!sw.includes("url.pathname.startsWith('/api/')")) throw new Error('Service worker must never cache API traffic.');
-console.log('V7 source verified: '+manifest.parts+' chunks, '+bytes.length+' bytes, '+checked+' inline scripts; V8 loader and combat bridge verified.');
+console.log('V7 source verified: '+manifest.parts+' chunks, '+bytes.length+' bytes, '+checked+' inline scripts; canvas login portal, authenticated lobby and combat bridge verified.');

@@ -136,6 +136,24 @@ test('sessions, CSRF, account isolation, server reward and one-time loot', async
   assert.equal((await api('/api/auth/me',{cookie:cookieA})).status,401);
 });
 
+test('portal login shell is served with CSP nonce and canvas lobby assets', async t => {
+  const page=await fetch(origin+'/',{headers:{Origin:origin}});
+  assert.equal(page.status,200);
+  const html=await page.text();
+  assert.match(html,/<canvas id="sky"/);
+  assert.match(html,/<script nonce="[^"]+" defer src="\/portal\.js"><\/script>/);
+  const nonce=page.headers.get('content-security-policy')?.match(/script-src[^;]*'nonce-([^']+)'/)?.[1];
+  assert.ok(nonce,'CSP nonce must be present on the landing document');
+  const script=await fetch(origin+'/portal.js');
+  assert.equal(script.status,200);
+  const source=await script.text();
+  assert.match(source,/function canvasScene/);
+  assert.match(source,/api\/auth\/login/);
+  assert.match(source,/api\/auth\/register/);
+  assert.match(source,/DecompressionStream\('gzip'\)/);
+  const sw=await fetch(origin+'/sw.js');
+  assert.match(await sw.text(),/thien-menh-static-v9-portal/);
+});
 test('encrypted backup restores and rejects tampering', async t => {
   const dir=mkdtempSync(join(tmpdir(),'tm-backup-test-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
