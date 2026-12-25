@@ -1,0 +1,14 @@
+.git
+.github
+.env
+.env.*
+node_modules
+dist
+data
+backups
+*.sqlite
+*.db
+*.log
+tests
+docs
+scripts
