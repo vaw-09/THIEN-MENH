@@ -13,6 +13,7 @@ test('movement vectors are normalized and bounded', () => {
 test('simulation applies server tick movement, not client coordinates', () => {
   const world = new SimulationWorld({ speed: 5 });
   const player = world.addPlayer('a', { userId: 'u1', characterId: 'c1', name: 'Thiên Mệnh' }, 1000);
+  world.tick(1000); // Establish the first server-tick timestamp before measuring elapsed movement.
   assert.equal(world.applyMove('a', { sequence: 1, x: 1, z: 0 }, 1000).ok, true);
   world.tick(1100);
   assert.ok(Math.abs(player.x - 16.5) < 1e-9);
