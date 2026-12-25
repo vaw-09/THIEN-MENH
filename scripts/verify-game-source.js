@@ -40,4 +40,19 @@ for (let index = 0; index < scripts.length; index++) {
   if (result.status !== 0) throw new Error('Inline script ' + index + ' failed syntax check:\n' + (result.stderr || result.stdout));
   checked++;
 }
+
+for (const asset of ['public/combat-client.js','public/sw.js']) {
+  const path = resolve(root, asset);
+  const result = spawnSync(process.execPath, ['--check', path], { encoding: 'utf8' });
+  if (result.status !== 0) throw new Error(asset+' failed syntax check:\\n'+(result.stderr||result.stdout));
+}
+const inlineLoader = [...loader.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script\\s*>/gi)].map(x=>x[1]).filter(Boolean);
+if (inlineLoader.length !== 1) throw new Error('Expected exactly one inline boot loader script.');
+const loaderPath = join(tmpdir(), 'tm-v8-loader-'+process.pid+'.js');
+writeFileSync(loaderPath, inlineLoader[0], {flag:'wx'});
+const loaderCheck = spawnSync(process.execPath, ['--check', loaderPath], {encoding:'utf8'});
+unlinkSync(loaderPath);
+if (loaderCheck.status !== 0) throw new Error('V8 inline loader syntax failed:\\n'+(loaderCheck.stderr||loaderCheck.stdout));
+const sw = readFileSync(resolve(root,'public/sw.js'),'utf8');
+if (!sw.includes("url.pathname.startsWith('/api/')")) throw new Error('Service worker must never cache API traffic.');
 console.log('V7 source verified: '+manifest.parts+' chunks, '+bytes.length+' bytes, '+checked+' inline scripts; V8 loader and combat bridge verified.');
