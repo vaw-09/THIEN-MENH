@@ -107,7 +107,7 @@ test('sessions, CSRF, account isolation, server reward and one-time loot', async
   const claimed=await api('/api/game/loot/'+combatResult.json.drop.id+'/claim',{method:'POST',cookie:cookieA,csrf:csrfA,body:{characterId:idA}});
   assert.equal(claimed.status,200);
   assert.equal(claimed.json.state.inventory.length,1);
-  const duplicate=await api('/api/game/loot/'+defeat.json.drop.id+'/claim',{method:'POST',cookie:cookieA,csrf:csrfA,body:{characterId:idA}});
+  const duplicate=await api('/api/game/loot/'+combatResult.json.drop.id+'/claim',{method:'POST',cookie:cookieA,csrf:csrfA,body:{characterId:idA}});
   assert.equal(duplicate.status,404);
   const item=claimed.json.item;
   const wrongSlot=await api('/api/game/equipment',{method:'POST',cookie:cookieA,csrf:csrfA,body:{characterId:idA,itemId:item.id,slot:item.slot==='weapon'?'armor':'weapon'}});
