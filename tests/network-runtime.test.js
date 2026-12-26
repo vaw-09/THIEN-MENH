@@ -172,7 +172,11 @@ test('WebSocket reports RTT and accepts 20 Hz movement without rate-limit discon
   });
   const bearerPackets = [];
   bearerSocket.on('message', raw => {
-    try { bearerPackets.push(JSON.parse(raw.toString())); } catch {}
+    try {
+      const packet=JSON.parse(raw.toString());
+      bearerPackets.push(packet);
+      for (const waiter of [...waiters]) waiter(packet);
+    } catch {}
   });
   await once(bearerSocket, 'open');
   assert.equal(bearerSocket.protocol, 'tm-auth.v1');
