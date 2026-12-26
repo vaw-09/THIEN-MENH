@@ -89,7 +89,7 @@ test('cross-origin frontend clients use bearer auth and omit third-party cookies
   assert.match(portal, /Authorization='Bearer '\+state\.accessToken/);
   assert.match(portal, /code_challenge:challenge/);
   assert.match(portal, /\/api\/auth\/bridge\/exchange/);
-  assert.match(combat, /credentials:API_BASE&&new URL\(API_BASE\)\.origin!==location\.origin\?'omit':'same-origin'/);
+  assert.ok(combat.includes("const apiCredentials=API_BASE&&new URL(API_BASE).origin!==location.origin?'omit':'same-origin'"));
   assert.match(combat, /headers\.Authorization='Bearer '\+bearer/);
   assert.match(mmo, /tm-token\.'\+token/);
   assert.match(bridge, /credentials:'same-origin'/);
