@@ -87,9 +87,13 @@ test('cross-origin frontend clients include API cookies and use the generated co
 
   const online = readFileSync(resolve(root, 'scripts/termux-configure-online.sh'), 'utf8');
   const doctor = readFileSync(resolve(root, 'scripts/termux-doctor.sh'), 'utf8');
+  const tunnel = readFileSync(resolve(root, 'scripts/termux-tunnel.sh'), 'utf8');
   assert.match(online, /set_env CORS_ORIGINS "\$SITE_ORIGIN"/);
   assert.match(online, /TERMUX_SITE_ORIGIN=\$SITE_ORIGIN/);
   assert.match(doctor, /Neocities HTTPS origin matches production CORS/);
+  assert.match(tunnel, /termux-wake-lock/);
+  assert.match(tunnel, /backoff=2/);
+  assert.match(tunnel, /ServerAliveInterval=15/);
 });
 
 test('Neocities deployer uses bearer secrets, changed-file hashes and never prunes remote files', () => {
@@ -100,6 +104,8 @@ test('Neocities deployer uses bearer secrets, changed-file hashes and never prun
   assert.match(deploy, /No remote files were deleted/);
   assert.match(deploy, /NEOCITIES_REQUIRE_SUPPORTER/);
   assert.match(deploy, /NEOCITIES_EXPECTED_SITE/);
+  assert.match(deploy, /info\.domain/);
+  assert.match(deploy, /TM_WEBSITE_ORIGIN/);
   assert.match(deploy, /10 \* 60 \* 1000/);
   assert.doesNotMatch(deploy, /apiKey\s*=\s*['"][^'"]{12,}/);
 });
