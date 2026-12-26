@@ -29,7 +29,7 @@ The project requires Node.js >=24. Argon2 and better-sqlite3 are native modules.
 ## Operations
 
 - `scripts/termux-doctor.sh`: runtime, toolchain, native module, secret scan, manifest and SQLite checks.
-- `scripts/termux-start.sh`: starts API and simulation, waits for health checks, writes separate logs and stops both with Ctrl+C. It uses the optional Termux wake lock when installed.
+- `scripts/termux-start.sh`: starts a supervisor, API and simulation; the supervisor checks GitHub `main`, applies only fast-forward code/asset updates after encrypted DB backup, secret scan, game verification and tests, then restarts both services. Clients are notified to reload. Updates that change dependencies are deferred for manual installation. It uses the optional Termux wake lock when installed.
 - `scripts/termux-backup.sh`: creates an AES-256-GCM encrypted database backup using the key held in private `.env`.
 - `scripts/termux-configure-lan.sh`: binds the two services to one private Wi-Fi IPv4 and configures the exact HTTP Origin allowlist.
 - `scripts/termux-configure-online.sh`: configures the real HTTPS origin and creates private SSH tunnel settings.
@@ -49,8 +49,7 @@ bash scripts/termux-start.sh
 
 The configurator binds both API and simulation only to the exact private address entered (not to 0.0.0.0), sets the exact CORS/Origin allowlist and selects development HTTP mode for LAN play. Friends connected to the same trusted Wi-Fi open:
 
-- Portal: `http://192.168.1.13:8787`
-- Multiplayer WebSocket: `ws://192.168.1.13:8790/ws` (the client connects automatically).
+The current portal is `http://192.168.1.13:8787`; the WebSocket connects automatically through the configured simulation port. A bare `http://192.168.1.13` requires TCP port 80. Standard non-root Termux apps cannot bind privileged ports below 1024. To use the bare URL, configure a trusted router/LAN reverse proxy on port 80 to forward to the phone API port, or use a rooted device with a separately hardened port-forward rule. Do not run the full Node game server as root. The start script reports this constraint rather than pretending port 80 is active.
 
 All players need separate accounts and characters. Keep the Termux process running. Router/AP client isolation must be disabled, both devices must be on the same LAN, and the phone's IP must remain stable; reserve 192.168.1.13 in the router's DHCP settings. If the phone receives a different address, rerun the configurator with that address.
 
