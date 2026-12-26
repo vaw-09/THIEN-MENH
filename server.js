@@ -316,7 +316,7 @@ app.get('/auth/bridge',(req,res)=>{
     return res.redirect(303,destination.toString());
   }
   try{
-    const html=readFileSync(resolve(publicDir,'bridge.html'),'utf8').replace(/<script\\b/gi,'<script nonce="'+res.locals.nonce+'"');
+    const html=readFileSync(resolve(publicDir,'bridge.html'),'utf8');
     res.type('html').send(html);
   }catch(error){res.status(500).type('text').send('Không tải được cổng xác thực.')}
 });
