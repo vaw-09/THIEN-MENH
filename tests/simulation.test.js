@@ -64,6 +64,35 @@ test('idle movement expires and players remain inside server world bounds', () =
   assert.equal(player.z, z);
 });
 
+test('MMO snapshots include server-derived facing and locomotion animation state', () => {
+  const world = new SimulationWorld();
+  world.addPlayer('a', { userId: 'u1', characterId: 'c1', x: 16, z: 16 }, 1000);
+  world.addPlayer('b', { userId: 'u2', characterId: 'c2', x: 18, z: 16 }, 1000);
+  let snapshot = world.snapshotFor('a');
+  let remote = snapshot.players.find(player => player.characterId === 'c2');
+  assert.equal(remote.animationState, 'idle');
+  assert.equal(remote.rotationY, 0);
+  assert.equal(remote.sprint, false);
+
+  world.applyMove('b', { sequence: 1, x: 1, z: 0, sprint: false }, 1100);
+  snapshot = world.snapshotFor('a');
+  remote = snapshot.players.find(player => player.characterId === 'c2');
+  assert.equal(remote.animationState, 'walk');
+  assert.ok(Math.abs(remote.rotationY + Math.PI / 2) < 1e-4);
+
+  world.applyMove('b', { sequence: 2, x: 0, z: -1, sprint: true }, 1200);
+  snapshot = world.snapshotFor('a');
+  remote = snapshot.players.find(player => player.characterId === 'c2');
+  assert.equal(remote.animationState, 'run');
+  assert.ok(Math.abs(remote.rotationY) < 1e-4);
+
+  world.tick(1800);
+  snapshot = world.snapshotFor('a');
+  remote = snapshot.players.find(player => player.characterId === 'c2');
+  assert.equal(remote.animationState, 'idle');
+  assert.equal(remote.sprint, true);
+});
+
 test('server-authoritative region teleport uses approved destinations and cooldown', () => {
   const world = new SimulationWorld();
   world.addPlayer('a', { userId: 'u1', characterId: 'c1' }, 1000);
