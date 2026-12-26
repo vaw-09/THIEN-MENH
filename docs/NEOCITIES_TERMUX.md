@@ -42,7 +42,7 @@ In repository Settings -> Secrets and variables -> Actions, add:
 - `NEOCITIES_API_KEY`: the Neocities site API key.
 
 **Variables**
-- `NEOCITIES_EXPECTED_SITE`: your Neocities site slug (recommended to prevent publishing to the wrong site).
+- `NEOCITIES_EXPECTED_SITE`: your Neocities site slug (required; the deployer refuses to upload if it is missing or does not match the API key).
 - `TM_WEBSITE_ORIGIN`: `https://your-domain.tld` (no path or trailing custom route).
 - `TM_PUBLIC_API_ORIGIN`: `https://game.your-domain.tld`.
 
@@ -55,7 +55,7 @@ On each successful push to `main`, Platform Build:
 4. If `NEOCITIES_API_KEY` exists, compares SHA-1 hashes and uploads only changed files through the Neocities API. It never deletes remote files.
 5. If the secret is not set, publishes a downloadable artifact but skips the live upload.
 
-Neocities asks API clients to publish only changed files and keep recurring updates to no more than once per ten minutes. Avoid repeatedly dispatching the workflow for unchanged content. The deployer uses the hash endpoint to skip unchanged files and batches uploads below 100 MiB per request.
+Neocities asks API clients to publish only changed files and keep recurring updates to no more than once per ten minutes. Avoid repeatedly dispatching the workflow for unchanged content. The deployer requires a Supporter site (custom domains and unrestricted file types require Supporter), uses the hash endpoint to skip unchanged files, validates the expected site slug and batches uploads below 100 MiB per request. If Neocities reports a site update within the previous ten minutes, the deployer safely defers the upload; rerun the workflow manually after the cooldown.
 
 ## 4. Configure Termux
 
