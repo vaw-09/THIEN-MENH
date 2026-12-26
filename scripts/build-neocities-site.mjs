@@ -28,18 +28,11 @@ function exactHttpsOrigin(raw, label) {
 
 const websiteOrigin = exactHttpsOrigin(process.env.TM_WEBSITE_ORIGIN || '', 'TM_WEBSITE_ORIGIN');
 const apiOrigin = exactHttpsOrigin(process.env.TM_PUBLIC_API_ORIGIN || '', 'TM_PUBLIC_API_ORIGIN');
-if (Boolean(websiteOrigin) !== Boolean(apiOrigin)) {
-  fail('Set both TM_WEBSITE_ORIGIN and TM_PUBLIC_API_ORIGIN, or leave both empty for a same-origin preview.');
+if (requirePublic && !websiteOrigin) {
+  fail('Neocities production deploy requires TM_WEBSITE_ORIGIN. TM_PUBLIC_API_ORIGIN may stay empty until a public game server endpoint is configured.');
 }
-if (requirePublic && (!websiteOrigin || !apiOrigin)) {
-  fail('Neocities production deploy requires TM_WEBSITE_ORIGIN and TM_PUBLIC_API_ORIGIN repository variables.');
-}
-if (websiteOrigin && apiOrigin) {
-  const websiteHost = new URL(websiteOrigin).hostname;
-  const apiHost = new URL(apiOrigin).hostname;
-  if (apiHost === websiteHost || !apiHost.endsWith('.' + websiteHost)) {
-    fail('The game API must use a dedicated subdomain of the Neocities website domain (for example https://game.domain.tld under https://domain.tld) so session cookies remain same-site.');
-  }
+if (websiteOrigin && apiOrigin && apiOrigin === websiteOrigin) {
+  fail('The static Neocities site cannot also serve the game API. Configure a separate HTTPS API origin.');
 }
 if (!existsSync(join(source, 'index.html')) || !existsSync(join(source, 'portal.js'))) {
   fail('public/ is missing the THIÊN MỆNH portal entry files.');
@@ -89,5 +82,5 @@ if (apiOrigin && !simulationUrl.startsWith('wss://')) fail('Configured public We
 process.stdout.write(
   'Neocities static bundle ready: ' + count + ' public files; website=' +
   (websiteOrigin || '(same-origin preview)') + '; API=' +
-  (apiOrigin || '(same-origin)') + '; output=' + output + '\n'
+  (apiOrigin || '(not configured yet)') + '; output=' + output + '\n'
 );
