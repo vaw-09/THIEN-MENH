@@ -100,6 +100,7 @@ function animationFrame(now){
  }
  const mmo=window.THIEN_MENH_MMO;
  if(mmo&&now-state.lastMoveAt>=50){
+  state.lastMoveAt=now;
   const input=api.getMovement();
   const changed=Math.abs(input.x-state.lastSentInput.x)>.015||Math.abs(input.z-state.lastSentInput.z)>.015||Boolean(input.sprint)!==state.lastSentInput.sprint;
   const moving=Math.hypot(input.x,input.z)>.01;
@@ -108,7 +109,6 @@ function animationFrame(now){
   if(moving||changed){
    mmo.move(input.x,input.z,input.sprint);
    state.lastSentInput={x:input.x,z:input.z,sprint:Boolean(input.sprint)};
-   state.lastMoveAt=now;
   }
  }
  if(state.streamReady&&now-state.lastWorldAt>=350){
