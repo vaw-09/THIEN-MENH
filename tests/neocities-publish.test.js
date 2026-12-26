@@ -101,7 +101,7 @@ test('Neocities deployer uses bearer secrets, changed-file hashes and never prun
   assert.match(deploy, /NEOCITIES_API_KEY/);
   assert.match(deploy, /Authorization.*Bearer/);
   assert.match(deploy, /upload_hash/);
-  assert.match(deploy, /No remote files were deleted/);
+  assert.match(deploy, /no remote files were deleted/i);
   assert.match(deploy, /NEOCITIES_REQUIRE_SUPPORTER/);
   assert.match(deploy, /NEOCITIES_EXPECTED_SITE/);
   assert.match(deploy, /info\.domain/);
