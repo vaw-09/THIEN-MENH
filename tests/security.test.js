@@ -143,6 +143,29 @@ test('sessions, CSRF, account isolation, server reward and one-time loot', async
   const claimed=await api('/api/game/loot/'+combatResult.json.drop.id+'/claim',{method:'POST',cookie:cookieA,csrf:csrfA,body:{characterId:idA}});
   assert.equal(claimed.status,200);
   assert.equal(claimed.json.state.inventory.length,1);
+
+  assert.ok(combatResult.json.state.spiritStones >= 30,'server grants spirit stones for a verified victory');
+  const catalog=await api('/api/game/shop/catalog?characterId='+idA,{cookie:cookieA});
+  assert.equal(catalog.status,200);
+  assert.equal(catalog.json.balance,30);
+  assert.ok(catalog.json.items.some(x=>x.id==='sword_linh_van'&&x.price===20));
+  const purchaseBody={characterId:idA,itemId:'sword_linh_van',requestId:'00000000-0000-4000-8000-000000000001'};
+  const purchased=await api('/api/game/shop/purchase',{method:'POST',cookie:cookieA,csrf:csrfA,body:purchaseBody});
+  assert.equal(purchased.status,200,JSON.stringify(purchased.json));
+  assert.equal(purchased.json.balance,10);
+  assert.equal(purchased.json.item.templateId,'sword_linh_van');
+  const replayPurchase=await api('/api/game/shop/purchase',{method:'POST',cookie:cookieA,csrf:csrfA,body:purchaseBody});
+  assert.equal(replayPurchase.status,200);
+  assert.equal(replayPurchase.json.replayed,true);
+  assert.equal(replayPurchase.json.balance,10,'idempotent retry must not debit twice');
+  const reusedKey=await api('/api/game/shop/purchase',{method:'POST',cookie:cookieA,csrf:csrfA,body:{...purchaseBody,itemId:'armor_thanh_van'}});
+  assert.equal(reusedKey.status,409);
+  const insufficient=await api('/api/game/shop/purchase',{method:'POST',cookie:cookieA,csrf:csrfA,body:{characterId:idA,itemId:'armor_thanh_van',requestId:'00000000-0000-4000-8000-000000000002'}});
+  assert.equal(insufficient.status,409);
+  assert.equal(insufficient.json.balance,10);
+  const foreignShop=await api('/api/game/shop/purchase',{method:'POST',cookie:cookieB,csrf:csrfB,body:{characterId:idA,itemId:'sword_linh_van',requestId:'00000000-0000-4000-8000-000000000003'}});
+  assert.equal(foreignShop.status,404);
+
   const duplicate=await api('/api/game/loot/'+combatResult.json.drop.id+'/claim',{method:'POST',cookie:cookieA,csrf:csrfA,body:{characterId:idA}});
   assert.equal(duplicate.status,404);
   const item=claimed.json.item;
