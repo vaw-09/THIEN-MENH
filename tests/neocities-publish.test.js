@@ -95,6 +95,8 @@ test('cross-origin frontend clients use bearer auth and omit third-party cookies
   assert.match(bridge, /credentials:'same-origin'/);
   assert.match(server, /SameSite=Lax/);
   assert.match(server, /AUTH_BRIDGE_CODE_TTL/);
+  assert.match(server, /bridgeOrigins\.has\(redirect\.origin\)/);
+  assert.match(server, /bridgeOrigins\.has\(origin\)/);
   assert.match(server, /timingSafeEqual/);
   assert.match(simulation, /sec-websocket-protocol/);
   assert.match(simulation, /accessTokenStillValid/);
@@ -105,6 +107,7 @@ test('Termux online mode allowlists Neocities and the independent public API', (
   const doctor = readFileSync(resolve(root, 'scripts/termux-doctor.sh'), 'utf8');
   const tunnel = readFileSync(resolve(root, 'scripts/termux-tunnel.sh'), 'utf8');
   assert.match(online, /set_env CORS_ORIGINS "\$SITE_ORIGIN,https:\/\/\$PUBLIC_HOST"/);
+  assert.match(online, /set_env AUTH_BRIDGE_REDIRECT_ORIGINS "\$SITE_ORIGIN"/);
   assert.match(online, /TERMUX_SITE_ORIGIN=\$SITE_ORIGIN/);
   assert.match(doctor, /Neocities and public API HTTPS origins are allowlisted/);
   assert.match(tunnel, /termux-wake-lock/);
