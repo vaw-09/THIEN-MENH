@@ -10,21 +10,32 @@ Install Termux through one official distribution source (F-Droid or Termux GitHu
 
 ## One-command setup
 
+First-time clone (only when the folder does not already exist):
+
 ```bash
 pkg update && pkg upgrade
 pkg install git
 git clone https://github.com/vaw-09/THIEN-MENH.git
-cd THIEN-MENH
+cd ~/THIEN-MENH
+```
+
+For an existing clone, do **not** clone again and do not run project scripts from `~`. Enter the repository and fast-forward it:
+
+```bash
+cd ~/THIEN-MENH
+git pull --ff-only origin main
 bash scripts/termux-install.sh
 bash scripts/termux-doctor.sh
 bash scripts/termux-start.sh
 ```
 
+If `~/THIEN-MENH` already exists but is not a Git checkout, do not delete or overwrite it blindly; preserve it and clone into a different, empty directory first.
+
 Default Termux configuration binds only to 127.0.0.1:8787 and 127.0.0.1:8790. Open http://127.0.0.1:8787 in Chrome on the same device.
 
 ## Node.js and native addons
 
-The project requires Node.js >=24. Argon2 and better-sqlite3 are native modules. Termux is Android, not glibc Linux, so desktop prebuilds may not exist. The installer builds from source with Python, clang, make, pkg-config, SQLite/OpenSSL and the Termux Node headers, then tests the native imports. It also validates `BACKUP_ENCRYPTION_KEY`; when the key is absent/placeholder and no encrypted backup exists, it generates a private 256-bit key in `.env` (mode 0600). If encrypted backups already exist, it refuses to rotate an invalid key so those backups are not silently orphaned. Do not remove these security dependencies or substitute insecure authentication/storage if a build fails.
+The Termux native build requires Node.js >=24.15 and npm >=12. Argon2 and better-sqlite3 are native modules. Termux is Android, not glibc Linux, so desktop prebuilds may not exist. The project explicitly denies third-party install hooks for these two packages using npm's pinned `allowScripts` policy, then `scripts/termux-build-native.mjs` tests for a working prebuilt binary and compiles only missing addons with the project's pinned node-gyp 13.2.0, Termux Node headers and a two-job limit. It does not use the removed `npm install --build-from-source` CLI flag or deprecated `npm_config_*` environment variables. The installer then verifies SQLite and Argon2id imports. It also validates `BACKUP_ENCRYPTION_KEY`; when the key is absent/placeholder and no encrypted backup exists, it generates a private 256-bit key in `.env` (mode 0600). If encrypted backups already exist, it refuses to rotate an invalid key so those backups are not silently orphaned. Do not remove these security dependencies or substitute insecure authentication/storage if a build fails.
 
 ## Operations
 
@@ -85,3 +96,10 @@ The reverse tunnel is outbound from the phone and can work even when the carrier
 Android background management can stop the server. Native addon compilation, performance and memory depend on the device. The simulation process reads the same SQLite session/character database in read-only mode; the API remains the only writer. This prototype is still single-host/single-instance and has no distributed presence, PostgreSQL/Redis, durable world positions, authoritative WebSocket combat/PvP or failover. Thermal throttling, mobile uplink and process scheduling make Termux unsuitable for public 100-player uptime or latency guarantees.
 
 A real-device install, native compilation, multiplayer test with at least two devices and thermal/memory test are required before claiming stability on a particular phone.
+
+
+## npm 12 / Android native build recovery
+
+The old `npm install --build-from-source` option is not accepted by npm 12. Do not add `npm_config_build_from_source`, `npm_config_nodedir` or `npm_config_python` to your environment. The installer uses npm 12's reviewed `allowScripts` policy and calls the project's native builder directly with explicit `--nodedir` and `--python` arguments. The builder first tries the packaged prebuilds, then compiles only the missing addon, limiting parallel compilation to two jobs to reduce memory and thermal load.
+
+If a previous install stopped with `EUNKNOWNCONFIG`, no Node dependencies were installed by that attempt. Update the existing clone with `git pull --ff-only origin main`, then rerun `bash scripts/termux-install.sh` from inside `~/THIEN-MENH`. Do not delete `.env`, `data/` or `backups/`; the installer preserves existing player data and the backup key. The LAN configurator can be run after installation, but do not repeat it unless the phone's Wi-Fi IP has changed.
