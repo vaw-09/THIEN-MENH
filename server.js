@@ -24,7 +24,9 @@ const COOKIE = PROD ? '__Host-tm_session' : 'tm_session';
 const secureCookie = PROD;
 const proxyHops = Number(process.env.TRUST_PROXY_HOPS || (PROD ? 1 : 0));
 const origins = new Set((process.env.CORS_ORIGINS || (PROD ? '' : 'http://localhost:' + PORT)).split(',').map(x => x.trim()).filter(Boolean));
+const bridgeOrigins = new Set((process.env.AUTH_BRIDGE_REDIRECT_ORIGINS || (PROD ? '' : [...origins].join(','))).split(',').map(x => x.trim()).filter(Boolean));
 if (PROD && (!origins.size || [...origins].some(x => !x.startsWith('https://')))) throw new Error('Set exact HTTPS CORS_ORIGINS before production startup.');
+if (PROD && (!bridgeOrigins.size || [...bridgeOrigins].some(x => !x.startsWith('https://') || !origins.has(x)))) throw new Error('Set AUTH_BRIDGE_REDIRECT_ORIGINS to the exact HTTPS website origins, contained in CORS_ORIGINS.');
 
 const publicDir = resolve(process.cwd(), 'public');
 const dbPath = resolve(process.env.DB_FILE || './data/thien-menh.sqlite');
@@ -286,7 +288,7 @@ function bridgeParameters(req){
   const mode=req.query.mode==='register'?'register':'login';
   let redirect;
   try{redirect=new URL(rawRedirect)}catch{return null}
-  if(redirect.origin!==rawRedirect||!origins.has(redirect.origin)||!/^[-_A-Za-z0-9]{32,128}$/.test(state)||!/^[-_A-Za-z0-9]{43}$/.test(challenge))return null;
+  if(redirect.origin!==rawRedirect||!bridgeOrigins.has(redirect.origin)||!/^[-_A-Za-z0-9]{32,128}$/.test(state)||!/^[-_A-Za-z0-9]{43}$/.test(challenge))return null;
   return {redirectOrigin:redirect.origin,state,challenge,mode};
 }
 function issueBridgeCode(sessionId,userId,redirectOrigin,challenge){
@@ -322,7 +324,7 @@ app.get('/auth/bridge',bridgeLimit,(req,res)=>{
 });
 app.post('/api/auth/bridge/exchange',bridgeLimit,(req,res)=>{
   const origin=req.get('origin')||'';
-  if(!origin||!origins.has(origin))return res.status(403).json({error:'Nguồn xác thực không được phép.'});
+  if(!origin||!bridgeOrigins.has(origin))return res.status(403).json({error:'Nguồn xác thực không được phép.'});
   const parsed=z.object({code:z.string().min(32).max(128),verifier:z.string().regex(/^[-_A-Za-z0-9]{43,128}$/)}).strict().safeParse(req.body);
   if(!parsed.success)return res.status(400).json({error:'Mã xác thực không hợp lệ.'});
   const {code,verifier}=parsed.data,now=Date.now();
