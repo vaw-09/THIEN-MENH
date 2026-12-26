@@ -1,5 +1,5 @@
 (()=>{'use strict';
-const state={renderer:null,streamReady:false,lastMoveAt:0,lastWorldAt:0,lastSnapshotAt:0,lastFrame:0,heroMixer:null,heroActions:new Map(),heroAction:null,creatureMixers:new Set(),remotes:new Map(),unsubscribe:null,streamPromise:null,disposed:false};
+const state={renderer:null,streamReady:false,lastMoveAt:0,lastWorldAt:0,lastSnapshotAt:0,lastFrame:0,heroMixer:null,heroActions:new Map(),heroAction:null,creatureMixers:new Set(),remotes:new Map(),unsubscribe:null,streamPromise:null,disposed:false,lastSentInput:{x:0,z:0,sprint:false}};
 const GAME_OFFSET=16;
 const animationPatterns={
  idle:/idle|stand|breath|rest/i,
@@ -99,10 +99,17 @@ function animationFrame(now){
   remote.root.rotation.y=api.player.rotation.y;
  }
  const mmo=window.THIEN_MENH_MMO;
- if(mmo&&now-state.lastMoveAt>=100){
-  const input=api.getMovement();
-  mmo.move(input.x,input.z,input.sprint);
+ if(mmo&&now-state.lastMoveAt>=50){
   state.lastMoveAt=now;
+  const input=api.getMovement();
+  const changed=Math.abs(input.x-state.lastSentInput.x)>.015||Math.abs(input.z-state.lastSentInput.z)>.015||Boolean(input.sprint)!==state.lastSentInput.sprint;
+  const moving=Math.hypot(input.x,input.z)>.01;
+  // Send movement at the 20 Hz server tick only while moving or when input changes.
+  // This improves control responsiveness while avoiding needless idle packets.
+  if(moving||changed){
+   mmo.move(input.x,input.z,input.sprint);
+   state.lastSentInput={x:input.x,z:input.z,sprint:Boolean(input.sprint)};
+  }
  }
  if(state.streamReady&&now-state.lastWorldAt>=350){
   const p=api.getPosition();

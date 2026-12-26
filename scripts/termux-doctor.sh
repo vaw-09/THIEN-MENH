@@ -26,11 +26,14 @@ if [[ -f .env && "$DEPS_READY" == "1" ]]; then
   if [[ -f .termux-lan.env ]]; then
     LAN_IP="$(sed -n 's/^TERMUX_LAN_IP=//p' .termux-lan.env | head -n 1)"
     check "LAN mode uses exact private IP and Origin allowlist" node --input-type=module -e "import 'dotenv/config';const ip=process.argv[1];const privateIp=/^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(ip);if(!privateIp||process.env.NODE_ENV!=='development'||process.env.HOST!==ip||process.env.SIM_HOST!==ip||process.env.CORS_ORIGINS!=='http://'+ip+':8787')process.exit(1)" "$LAN_IP"
+    check "LAN IPv4 is currently assigned to this phone" node --input-type=module -e "import {networkInterfaces} from 'node:os';const target=process.argv[1];const ipv4=Object.values(networkInterfaces()).flat().filter(Boolean).filter(x=>x.family==='IPv4'||x.family===4).map(x=>x.address);if(!ipv4.includes(target)){console.error('Expected '+target+'; found '+ipv4.join(', '));process.exit(1)}" "$LAN_IP"
   else
     check "API binds to loopback" node --input-type=module -e "import 'dotenv/config';if(!['127.0.0.1','localhost'].includes(process.env.HOST||'127.0.0.1'))process.exit(1)"
     check "Simulation binds to loopback" node --input-type=module -e "import 'dotenv/config';if(!['127.0.0.1','localhost'].includes(process.env.SIM_HOST||'127.0.0.1'))process.exit(1)"
   fi
+  check "API port is valid" node --input-type=module -e "import 'dotenv/config';const p=Number(process.env.PORT||8787);if(!Number.isInteger(p)||p<1024||p>65535)process.exit(1)"
   check "Simulation port is valid" node --input-type=module -e "import 'dotenv/config';const p=Number(process.env.SIM_PORT||8790);if(!Number.isInteger(p)||p<1024||p>65535)process.exit(1)"
+  check "API and simulation ports differ" node --input-type=module -e "import 'dotenv/config';if(Number(process.env.PORT||8787)===Number(process.env.SIM_PORT||8790))process.exit(1)"
 fi
 if [[ -d node_modules ]]; then
   check "Local node-gyp build tool" test -f node_modules/node-gyp/bin/node-gyp.js
