@@ -49,6 +49,8 @@ jobs:
           node --check tests/world-content.test.js
           node --check scripts/termux-ensure-backup-key.mjs
           node --check scripts/termux-build-native.mjs
+          node --check scripts/validate-public-endpoint.mjs
+          node --check tests/public-endpoint.test.js
           node --check tests/native-build.test.js
           bash -n scripts/termux-install.sh scripts/termux-doctor.sh scripts/termux-start.sh scripts/termux-backup.sh scripts/termux-configure-lan.sh scripts/termux-configure-online.sh scripts/termux-tunnel.sh scripts/termux-auto-update.sh scripts/termux-supervisor.sh scripts/termux-run-once.sh
           node --check tests/security.test.js
