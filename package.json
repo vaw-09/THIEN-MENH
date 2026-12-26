@@ -28,7 +28,9 @@
     "start:simulation": "node simulation-server.js",
     "dev:simulation": "node --watch simulation-server.js",
     "assets:mobile": "python scripts/build_mobile_bundle.py --texture-size 1024",
-    "export:game": "node scripts/export-v7-source.js"
+    "export:game": "node scripts/export-v7-source.js",
+    "neocities:build": "node scripts/build-neocities-site.mjs",
+    "neocities:deploy": "node scripts/neocities-deploy.mjs dist/neocities"
   },
   "dependencies": {
     "argon2": "0.45.3",
