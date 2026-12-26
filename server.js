@@ -49,9 +49,11 @@ db.exec([
   "CREATE INDEX IF NOT EXISTS idx_combat_encounters_owner ON combat_encounters(user_id,character_id,status,expires_at)",
   "CREATE TABLE IF NOT EXISTS anti_cheat_events(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,character_id TEXT,encounter_id TEXT,signal TEXT NOT NULL,severity INTEGER NOT NULL,metadata_json TEXT NOT NULL,created_at INTEGER NOT NULL)",
   "CREATE INDEX IF NOT EXISTS idx_anti_cheat_owner_time ON anti_cheat_events(user_id,created_at)",
-  "CREATE TABLE IF NOT EXISTS anti_cheat_state(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,window_started_at INTEGER NOT NULL,strike_count INTEGER NOT NULL DEFAULT 0,restricted_until INTEGER NOT NULL DEFAULT 0,updated_at INTEGER NOT NULL)"
+  "CREATE TABLE IF NOT EXISTS anti_cheat_state(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,window_started_at INTEGER NOT NULL,strike_count INTEGER NOT NULL DEFAULT 0,restricted_until INTEGER NOT NULL DEFAULT 0,updated_at INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS shop_transactions(id TEXT PRIMARY KEY,character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,request_id TEXT NOT NULL,item_key TEXT NOT NULL,price INTEGER NOT NULL CHECK(price>=0),inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id),created_at INTEGER NOT NULL,UNIQUE(character_id,request_id))"
 ].join(';'));
 if (!db.pragma('table_info(users)').some(c => c.name === 'role')) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'");
+if (!db.pragma('table_info(game_states)').some(c => c.name === 'spirit_stones')) db.exec("ALTER TABLE game_states ADD COLUMN spirit_stones INTEGER NOT NULL DEFAULT 0 CHECK(spirit_stones>=0)");
 
 const app = express();
 app.disable('x-powered-by');
@@ -134,6 +136,7 @@ const combatActionSchema=z.object({
   if(v.type!=='skill'&&v.skillId!==undefined)ctx.addIssue({code:'custom',message:'skillId only applies to skill'});
 });
 const equipSchema=z.object({characterId:z.string().uuid(),itemId:z.string().uuid(),slot:z.enum(['weapon','armor','accessory'])}).strict();
+const shopPurchaseSchema=z.object({characterId:z.string().uuid(),itemId:z.string().trim().min(3).max(40),requestId:z.string().uuid()}).strict();
 const argonOptions={type:argon2.argon2id,memoryCost:19456,timeCost:2,parallelism:1};
 const dummyHash=await argon2.hash('not-a-real-user-password-for-timing',argonOptions);
 const tokenHash=x=>createHash('sha256').update(x).digest('hex');
@@ -208,14 +211,21 @@ const gear=[
  {name:'Huyền Thiết Trọng Kiếm',slot:'weapon',rarity:'epic',atk:16,hp:0,qi:0,color:0x9c84d6},
  {name:'Vảy Long Hoàng',slot:'accessory',rarity:'legendary',atk:10,hp:25,qi:25,color:0xffce66}
 ];
+const shopCatalog=[
+ {id:'sword_linh_van',price:20,item:{name:'Kiếm Gỗ Linh Văn',slot:'weapon',rarity:'common',atk:7,hp:0,qi:0,color:0xb3d3d7}},
+ {id:'armor_thanh_van',price:45,item:{name:'Hộ Tâm Giáp Thanh Vân',slot:'armor',rarity:'rare',atk:1,hp:18,qi:0,color:0x6ca9bd}},
+ {id:'jade_pendant',price:55,item:{name:'Ngọc Bội Tụ Linh',slot:'accessory',rarity:'rare',atk:2,hp:0,qi:20,color:0x65e8c8}},
+ {id:'sword_huyen_thiet',price:110,item:{name:'Huyền Thiết Trọng Kiếm',slot:'weapon',rarity:'epic',atk:16,hp:0,qi:0,color:0x9c84d6}}
+];
+const shopItemById=new Map(shopCatalog.map(entry=>[entry.id,entry]));
 const combatProfiles={
-  wolf:{name:'Huyền Lang',hp:110,attack:12,defense:3,range:3.4,intervalMs:1900,xp:35,cooldownMs:8000,drop:1,boss:false},
-  wolf_king:{name:'Lang Vương',hp:780,attack:27,defense:9,range:3.8,intervalMs:1900,xp:180,cooldownMs:3600000,drop:1,boss:true},
-  moclin:{name:'Mộc Linh',hp:135,attack:10,defense:4,range:3.2,intervalMs:2100,xp:42,cooldownMs:10000,drop:.82,boss:false},
-  turtle:{name:'Thiết Giáp Quy',hp:360,attack:17,defense:16,range:3.1,intervalMs:2600,xp:75,cooldownMs:15000,drop:.9,boss:false},
-  fox:{name:'U Minh Hồ',hp:190,attack:18,defense:5,range:3.6,intervalMs:1500,xp:58,cooldownMs:10000,drop:.85,boss:false},
-  snake:{name:'Phi Thiên Xà',hp:260,attack:22,defense:7,range:4.2,intervalMs:1700,xp:82,cooldownMs:14000,drop:.88,boss:false},
-  dragon:{name:'Cửu U Ma Long',hp:2200,attack:42,defense:14,range:5.2,intervalMs:1900,xp:300,cooldownMs:3600000,drop:1,boss:true}
+  wolf:{name:'Huyền Lang',hp:110,attack:12,defense:3,range:3.4,intervalMs:1900,xp:35,spiritStones:30,cooldownMs:8000,drop:1,boss:false},
+  wolf_king:{name:'Lang Vương',hp:780,attack:27,defense:9,range:3.8,intervalMs:1900,xp:180,spiritStones:120,cooldownMs:3600000,drop:1,boss:true},
+  moclin:{name:'Mộc Linh',hp:135,attack:10,defense:4,range:3.2,intervalMs:2100,xp:42,spiritStones:34,cooldownMs:10000,drop:.82,boss:false},
+  turtle:{name:'Thiết Giáp Quy',hp:360,attack:17,defense:16,range:3.1,intervalMs:2600,xp:75,spiritStones:58,cooldownMs:15000,drop:.9,boss:false},
+  fox:{name:'U Minh Hồ',hp:190,attack:18,defense:5,range:3.6,intervalMs:1500,xp:58,spiritStones:42,cooldownMs:10000,drop:.85,boss:false},
+  snake:{name:'Phi Thiên Xà',hp:260,attack:22,defense:7,range:4.2,intervalMs:1700,xp:82,spiritStones:64,cooldownMs:14000,drop:.88,boss:false},
+  dragon:{name:'Cửu U Ma Long',hp:2200,attack:42,defense:14,range:5.2,intervalMs:1900,xp:300,spiritStones:800,cooldownMs:3600000,drop:1,boss:true}
 };
 const combatSkills={
   sword_qi:{qi:18,cooldownMs:3500,multiplier:1.9,range:6,gender:'male'},
@@ -234,7 +244,7 @@ const combatView=(row,st)=>({id:row.id,enemyId:row.enemy_id,status:row.status,se
 function ensureState(cid,uid){db.prepare('INSERT OR IGNORE INTO game_states(character_id,user_id,updated_at) VALUES(?,?,?)').run(cid,uid,Date.now())}
 function state(cid,uid){
   ensureState(cid,uid);
-  const base=db.prepare('SELECT xp,realm,kills,loot_count AS lootCount,boss_defeated AS bossDefeated,updated_at AS updatedAt FROM game_states WHERE character_id=? AND user_id=?').get(cid,uid);
+  const base=db.prepare('SELECT xp,realm,spirit_stones AS spiritStones,kills,loot_count AS lootCount,boss_defeated AS bossDefeated,updated_at AS updatedAt FROM game_states WHERE character_id=? AND user_id=?').get(cid,uid);
   const inventory=db.prepare('SELECT id,item_json FROM inventory_items WHERE character_id=? ORDER BY created_at').all(cid).map(x=>({...JSON.parse(x.item_json),id:x.id}));
   const equipment={};
   for(const x of db.prepare('SELECT e.slot,i.id,i.item_json FROM equipment e JOIN inventory_items i ON i.id=e.item_id WHERE e.character_id=?').all(cid))equipment[x.slot]={...JSON.parse(x.item_json),id:x.id};
@@ -387,6 +397,53 @@ app.get('/api/game/state',auth,gameLimit,(req,res)=>{
   res.json({state:state(cid,req.user.id)});
 });
 
+app.get('/api/game/shop/catalog',auth,gameLimit,(req,res)=>{
+  const cid=String(req.query.characterId||'');
+  if(!z.string().uuid().safeParse(cid).success)return res.status(400).json({error:'characterId không hợp lệ.'});
+  if(!owned(cid,req.user.id))return res.status(404).json({error:'Không tìm thấy nhân vật.'});
+  const current=state(cid,req.user.id);
+  res.json({
+    currency:'spirit_stones',
+    balance:current.spiritStones,
+    items:shopCatalog.map(x=>({id:x.id,name:x.item.name,slot:x.item.slot,rarity:x.item.rarity,price:x.price,atk:x.item.atk,hp:x.item.hp,qi:x.item.qi}))
+  });
+});
+
+app.post('/api/game/shop/purchase',auth,csrf,gameLimit,(req,res)=>{
+  const parsed=shopPurchaseSchema.safeParse(req.body);
+  if(!parsed.success)return res.status(400).json({error:'Dữ liệu mua vật phẩm không hợp lệ.'});
+  const {characterId,itemId,requestId}=parsed.data;
+  if(!owned(characterId,req.user.id))return res.status(404).json({error:'Không tìm thấy nhân vật.'});
+  const shopItem=shopItemById.get(itemId);
+  if(!shopItem)return res.status(400).json({error:'Vật phẩm không có trong cửa hàng.'});
+  ensureState(characterId,req.user.id);
+  const now=Date.now();
+  const result=db.transaction(()=>{
+    if(!owned(characterId,req.user.id))return {code:404,error:'Không tìm thấy nhân vật.'};
+    const prior=db.prepare('SELECT st.item_key AS itemKey,st.inventory_item_id AS inventoryItemId,i.item_json AS itemJson FROM shop_transactions st JOIN inventory_items i ON i.id=st.inventory_item_id WHERE st.character_id=? AND st.request_id=?').get(characterId,requestId);
+    if(prior){
+      if(prior.itemKey!==itemId)return {code:409,error:'Mã yêu cầu đã được dùng cho giao dịch khác.'};
+      const balance=db.prepare('SELECT spirit_stones FROM game_states WHERE character_id=? AND user_id=?').get(characterId,req.user.id).spirit_stones;
+      return {code:200,replayed:true,balance,item:{...JSON.parse(prior.itemJson),id:prior.inventoryItemId}};
+    }
+    const debit=db.prepare('UPDATE game_states SET spirit_stones=spirit_stones-?,updated_at=? WHERE character_id=? AND user_id=? AND spirit_stones>=?')
+      .run(shopItem.price,now,characterId,req.user.id,shopItem.price);
+    if(!debit.changes){
+      const current=db.prepare('SELECT spirit_stones FROM game_states WHERE character_id=? AND user_id=?').get(characterId,req.user.id);
+      return {code:409,error:'Không đủ linh thạch.',balance:current?.spirit_stones||0,required:shopItem.price};
+    }
+    const inventoryItemId=randomUUID();
+    const item={...shopItem.item,templateId:shopItem.id,source:'shop'};
+    db.prepare('INSERT INTO inventory_items(id,character_id,item_json,created_at) VALUES(?,?,?,?)').run(inventoryItemId,characterId,JSON.stringify(item),now);
+    db.prepare('INSERT INTO shop_transactions(id,character_id,request_id,item_key,price,inventory_item_id,created_at) VALUES(?,?,?,?,?,?,?)')
+      .run(randomUUID(),characterId,requestId,itemId,shopItem.price,inventoryItemId,now);
+    const balance=db.prepare('SELECT spirit_stones FROM game_states WHERE character_id=? AND user_id=?').get(characterId,req.user.id).spirit_stones;
+    return {code:200,replayed:false,balance,item:{...item,id:inventoryItemId}};
+  })();
+  if(result.code!==200)return res.status(result.code).json(result);
+  res.json(result);
+});
+
 app.post('/api/game/encounters',auth,csrf,combatLimit,(req,res)=>{
   if(combatRestriction(req,res))return;
   const p=encounterStartSchema.safeParse(req.body);
@@ -488,7 +545,8 @@ app.post('/api/game/encounters/:id/action',auth,csrf,combatLimit,(req,res)=>{
       const base=db.prepare('SELECT xp,realm FROM game_states WHERE character_id=? AND user_id=?').get(row.character_id,req.user.id);
       let xp=base.xp+profile.xp,realmNo=base.realm;
       while(xp>=realmNo*100&&realmNo<1000){xp-=realmNo*100;realmNo++;}
-      db.prepare('UPDATE game_states SET xp=?,realm=?,kills=kills+1,boss_defeated=CASE WHEN ? THEN 1 ELSE boss_defeated END,updated_at=? WHERE character_id=? AND user_id=?').run(xp,realmNo,profile.boss?1:0,now,row.character_id,req.user.id);
+      db.prepare('UPDATE game_states SET xp=?,realm=?,spirit_stones=spirit_stones+?,kills=kills+1,boss_defeated=CASE WHEN ? THEN 1 ELSE boss_defeated END,updated_at=? WHERE character_id=? AND user_id=?')
+        .run(xp,realmNo,profile.spiritStones||0,profile.boss?1:0,now,row.character_id,req.user.id);
       db.prepare('INSERT INTO enemy_cooldowns(character_id,enemy_id,last_defeated_at) VALUES(?,?,?) ON CONFLICT(character_id,enemy_id) DO UPDATE SET last_defeated_at=excluded.last_defeated_at').run(row.character_id,row.enemy_id,now);
       if(Math.random()<profile.drop){const item=rollItem(profile.boss),dropId=randomUUID(),dropExpires=now+3600000;db.prepare('INSERT INTO loot_drops(id,character_id,item_json,expires_at) VALUES(?,?,?,?)').run(dropId,row.character_id,JSON.stringify(item),dropExpires);drop={id:dropId,item,expiresAt:dropExpires};}
     }else if(now>=st.nextEnemyAttackAt){
