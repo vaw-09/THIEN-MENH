@@ -15,7 +15,7 @@ echo "Only VPS loopback ports 18787/18790 are forwarded. Press Ctrl+C to stop."
 exec ssh -NT -p "$TERMUX_SSH_PORT" \
   -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 \
   -o ServerAliveCountMax=4 -o TCPKeepAlive=yes \
-  -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=ask \
+  -o StrictHostKeyChecking=ask \
   -R 127.0.0.1:18787:127.0.0.1:8787 \
   -R 127.0.0.1:18790:127.0.0.1:8790 \
   "$TERMUX_SSH_TARGET"
