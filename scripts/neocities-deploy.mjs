@@ -73,15 +73,18 @@ try {
   } catch {
     throw new Error('Set TM_WEBSITE_ORIGIN to the verified HTTPS custom domain configured on Neocities.');
   }
-  if (String(info.domain || '').toLowerCase() !== websiteHost) {
-    throw new Error('Neocities site domain does not match TM_WEBSITE_ORIGIN. Configure and verify the exact custom domain in Neocities Settings first.');
+  const defaultSiteHost = info.sitename.toLowerCase() + '.neocities.org';
+  const usingDefaultSubdomain = websiteHost === defaultSiteHost;
+  if (!usingDefaultSubdomain) {
+    if (String(info.domain || '').toLowerCase() !== websiteHost) {
+      throw new Error('Neocities custom domain does not match TM_WEBSITE_ORIGIN. Configure and verify that custom domain in Neocities Settings first.');
+    }
+    if (info.supporter !== true) {
+      throw new Error('Custom domains require Neocities Supporter. The default *.neocities.org subdomain does not.');
+    }
   }
   process.stdout.write('Neocities target site: ' + info.sitename +
-    ' (custom-domain supporter: ' + (info.supporter ? 'yes' : 'no') + ')\n');
-
-  if (process.env.NEOCITIES_REQUIRE_SUPPORTER !== '0' && info.supporter !== true) {
-    throw new Error('This deployment is configured for a custom domain. Activate Neocities Supporter before publishing.');
-  }
+    ' · host ' + websiteHost + ' · default subdomain ' + (usingDefaultSubdomain ? 'yes' : 'no') + '\\n');
 
   const files = await walk(root);
   if (!files.length) throw new Error('Publish directory is empty.');
