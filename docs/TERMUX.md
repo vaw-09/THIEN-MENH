@@ -105,3 +105,20 @@ The old `npm install --build-from-source` option is not accepted by npm 12. Do n
 If a previous install stopped with `EUNKNOWNCONFIG`, no Node dependencies were installed by that attempt. Update the existing clone with `git pull --ff-only origin main`, then rerun `bash scripts/termux-install.sh` from inside `~/THIEN-MENH`. Do not delete `.env`, `data/` or `backups/`; the installer preserves existing player data and the backup key. The LAN configurator can be run after installation, but do not repeat it unless the phone's Wi-Fi IP has changed.
 
 Argon2 uses the package's published N-API 8 target during a Termux source build. `better-sqlite3` 13 is compiled with its `force_build=1` GYP variable. Both values are passed through `GYP_DEFINES`; they are not sent as npm or node-gyp command-line flags. The script does not assume `llvm-ar` exists: it selects the Termux LLVM archiver when available and otherwise uses `ar` from the installed toolchain.
+
+## Runtime startup and LAN troubleshooting
+
+The service runner starts `node server.js` and `node simulation-server.js` directly so the PID and exit status refer to the actual Node processes. Before binding LAN ports, it checks that the configured private IPv4 is still assigned to the phone. If the phone received a new DHCP address, reconnect to the intended Wi-Fi and run `bash scripts/termux-configure-lan.sh` with the current address. If startup fails, the runner prints the last 80 lines of the relevant service log:
+
+- API startup: `logs/api.log`
+- Simulation startup: `logs/simulation.log`
+
+Do not delete the player database or `.env` to troubleshoot a refused connection. A browser `ERR_CONNECTION_REFUSED` means no process accepted that TCP connection on the selected address/port. The correct LAN portal includes `:8787`; `:8790` is the WebSocket simulation endpoint. The browser's “not secure” notice is expected for private-LAN HTTP and is separate from a refused TCP connection. Use LAN mode only on a trusted private Wi-Fi network; use the HTTPS VPS tunnel for public access.
+
+## Network latency and responsiveness
+
+The simulation remains a 20 Hz authoritative movement loop. Its timer now uses a monotonic deadline to limit cumulative timer drift when Android briefly pauses JavaScript. The renderer sends changed movement input at up to 20 Hz while a character is moving and does not send repeated idle packets. The WebSocket client measures round-trip time with a lightweight application ping every 2.5 seconds and displays the smoothed RTT beside the multiplayer status. The server permits the 20 Hz movement stream plus occasional ping/action messages while retaining per-connection rate limits. World snapshots remain at 10 Hz to avoid doubling bandwidth and heat on a phone-hosted server.
+
+Displayed RTT is the measured network round trip between that browser and the simulation process; it is not a promise of low Internet ping. Code can reduce local scheduling and input delay, but cannot remove Wi-Fi interference, router queueing, ISP/mobile carrier routing, distance to a VPS, Android thermal throttling or background process suspension. For same-LAN play, keep both devices on the same 5 GHz Wi-Fi where available, avoid downloads/streaming during play, keep the phone cool and plugged in, and disable router/AP client isolation. For players outside the home network, host the public endpoint on a VPS geographically close to most players and use HTTPS/WSS; tunnelling from a phone over mobile uplink is not a low-latency public MMO topology.
+
+When investigating high RTT, compare the in-game RTT on two devices on the same Wi-Fi, then compare it with a device on a different network. If only off-LAN players are slow, the uplink/route is the likely bottleneck; moving the simulation to a nearby VPS is the meaningful fix. If same-LAN RTT is also high, inspect Wi-Fi signal/channel congestion, router load and phone thermal/battery restrictions before raising tick or snapshot rates.
