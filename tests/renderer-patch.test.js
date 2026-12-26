@@ -30,7 +30,7 @@ test('V7 Three.js renderer patch exposes movement, animation, world streaming an
     '/aaa-assets/models/hero_nguyet_ly.glb',
     '/aaa-assets/models/boss_cuu_u_ma_long.glb',
     'THƯỢNG CỔ PHẾ THÀNH',
-    'tmCombatStateUntil'
+    'tmCombatStateUntil',\n    'SkeletonUtils.clone(player)',\n    'THREE.ACESFilmicToneMapping'
   ]) assert.ok(patched.includes(token), 'Patched renderer missing: ' + token);
   assert.equal(context.window.THIEN_MENH_PATCH_V7_SOURCE(patched), patched, 'patcher must be idempotent');
 
