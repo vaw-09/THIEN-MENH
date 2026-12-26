@@ -44,12 +44,25 @@ jobs:
           TM_WEBSITE_ORIGIN: ${{ vars.TM_WEBSITE_ORIGIN || 'https://cotatcabeta.neocities.org' }}
           TM_PUBLIC_API_ORIGIN: ${{ vars.TM_PUBLIC_API_ORIGIN }}
         run: node scripts/build-neocities-site.mjs
+      - name: Create manual Neocities upload ZIP
+        run: |
+          test -s dist/neocities/index.html
+          mkdir -p dist/neocities-download
+          (cd dist/neocities && zip -qr ../neocities-download/THIEN_MENH_NEOCITIES_UPLOAD.zip .)
+          (cd dist/neocities-download && sha256sum THIEN_MENH_NEOCITIES_UPLOAD.zip > SHA256SUMS.txt)
+          test -s dist/neocities-download/THIEN_MENH_NEOCITIES_UPLOAD.zip
       - name: Upload Neocities site artifact
         uses: actions/upload-artifact@v4
         with:
           name: thien-menh-neocities-${{ github.sha }}
           path: dist/neocities/
           retention-days: 14
+      - name: Upload ready-to-extract Neocities ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: THIEN_MENH_NEOCITIES_UPLOAD-${{ github.sha }}
+          path: dist/neocities-download/
+          retention-days: 30
       - name: Publish changed files to Neocities
         if: github.event_name != 'pull_request'
         env:
