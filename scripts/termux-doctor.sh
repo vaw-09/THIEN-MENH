@@ -45,6 +45,9 @@ check "World content JSON syntax" node --input-type=module -e "import fs from 'n
 check "Termux LAN setup shell syntax" bash -n scripts/termux-configure-lan.sh
 check "Termux online setup shell syntax" bash -n scripts/termux-configure-online.sh
 check "Termux reverse tunnel shell syntax" bash -n scripts/termux-tunnel.sh
+check "Termux auto-update shell syntax" bash -n scripts/termux-auto-update.sh
+check "Termux supervisor shell syntax" bash -n scripts/termux-supervisor.sh
+check "Termux service runner shell syntax" bash -n scripts/termux-run-once.sh
 if [[ -f data/thien-menh.sqlite ]]; then check "SQLite safe integrity check" npm run self-heal -- --check; else echo "[INFO] Database is created on first API start."; fi
 API_PORT="$(node --input-type=module -e "import 'dotenv/config';process.stdout.write(String(process.env.PORT||8787))")"
 SIM_PORT_VALUE="$(node --input-type=module -e "import 'dotenv/config';process.stdout.write(String(process.env.SIM_PORT||8790))")"
