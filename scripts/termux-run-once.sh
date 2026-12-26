@@ -163,8 +163,11 @@ if [[ -n "$LAN_IP" ]]; then
   echo "LAN WebSocket: ws://$LAN_IP:$SIM_PORT/ws"
 elif [[ -f .termux-tunnel.env ]]; then
   TERMUX_DOMAIN="$(sed -n 's/^TERMUX_DOMAIN=//p' .termux-tunnel.env | head -n 1)"
-  echo "Portal: https://$TERMUX_DOMAIN (via VPS reverse tunnel)"
-  echo "Simulation is reachable through the HTTPS /ws reverse proxy."
+  TERMUX_SITE_ORIGIN="$(sed -n 's/^TERMUX_SITE_ORIGIN=//p' .termux-tunnel.env | head -n 1)"
+  echo "Website: $TERMUX_SITE_ORIGIN (Neocities static hosting)"
+  echo "Game API: https://$TERMUX_DOMAIN (VPS reverse tunnel to this Termux device)"
+  echo "Game WebSocket: wss://$TERMUX_DOMAIN/ws"
+  echo "Do not expose Termux ports 8787/8790 directly to the Internet."
 else
   echo "Portal: http://127.0.0.1:$API_PORT"
   echo "Simulation: ws://127.0.0.1:$SIM_PORT/ws (local only)"

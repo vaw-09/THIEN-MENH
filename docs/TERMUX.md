@@ -158,3 +158,8 @@ Let's Encrypt IP certificates có thời hạn khoảng 6 ngày; cần bật và
 7. Termux phiên A chạy `bash scripts/termux-start.sh`; phiên B chạy `bash scripts/termux-tunnel.sh`. Người chơi ở bất kỳ mạng nào truy cập `https://PUBLIC_VPS_IPV4`.
 
 IP public của VPS có thể thay đổi nếu không phải static/reserved. Khi đổi IP, cần cấp lại certificate, cập nhật Nginx và chạy lại cấu hình online trên điện thoại. Có domain riêng trỏ tới VPS thường thuận tiện hơn cho việc đổi nhà cung cấp.
+
+
+## Neocities static website + custom domain
+
+For the complete split-hosting deployment (Neocities website, custom apex domain, separate HTTPS API/WSS subdomain, GitHub Actions publishing and Termux reverse SSH tunnel), follow [NEOCITIES_TERMUX.md](NEOCITIES_TERMUX.md). Do not upload the Node server or database to Neocities: only the static `public/` bundle belongs there. The API domain must be a subdomain of the website domain so the production session cookie remains same-site.

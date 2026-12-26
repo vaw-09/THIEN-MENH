@@ -30,6 +30,11 @@ if [[ -f .env && "$DEPS_READY" == "1" ]]; then
   else
     check "API binds to loopback" node --input-type=module -e "import 'dotenv/config';if(!['127.0.0.1','localhost'].includes(process.env.HOST||'127.0.0.1'))process.exit(1)"
     check "Simulation binds to loopback" node --input-type=module -e "import 'dotenv/config';if(!['127.0.0.1','localhost'].includes(process.env.SIM_HOST||'127.0.0.1'))process.exit(1)"
+    if [[ -f .termux-tunnel.env ]]; then
+      SITE_ORIGIN="$(sed -n 's/^TERMUX_SITE_ORIGIN=//p' .termux-tunnel.env | head -n 1)"
+      API_DOMAIN="$(sed -n 's/^TERMUX_DOMAIN=//p' .termux-tunnel.env | head -n 1)"
+      check "Neocities HTTPS origin matches production CORS" node --input-type=module -e "import 'dotenv/config';const site=new URL(process.argv[1]);const api=process.argv[2];if(site.protocol!=='https:'||process.env.CORS_ORIGINS!==site.origin||api===site.hostname||!api.endsWith('.'+site.hostname))process.exit(1)" "$SITE_ORIGIN" "$API_DOMAIN"
+    fi
   fi
   check "API port is valid" node --input-type=module -e "import 'dotenv/config';const p=Number(process.env.PORT||8787);if(!Number.isInteger(p)||p<1024||p>65535)process.exit(1)"
   check "Simulation port is valid" node --input-type=module -e "import 'dotenv/config';const p=Number(process.env.SIM_PORT||8790);if(!Number.isInteger(p)||p<1024||p>65535)process.exit(1)"
