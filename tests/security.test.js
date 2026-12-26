@@ -58,7 +58,7 @@ try {
   throw error;
 }
 async function api(path, options={}) {
-  const headers={Origin:origin};
+  const headers={Origin:options.origin||origin};
   if(options.body!==undefined)headers['Content-Type']='application/json';
   if(options.cookie)headers.Cookie=options.cookie;
   if(options.csrf)headers['X-CSRF-Token']=options.csrf;
@@ -115,6 +115,9 @@ test('sessions, CSRF, account isolation, server reward and one-time loot', async
   const bridgeState=randomBytes(32).toString('base64url');
   const challenge=createHash('sha256').update(verifier).digest('base64url');
   const bridgeQuery=new URLSearchParams({redirect_uri:origin,state:bridgeState,code_challenge:challenge,mode:'login'});
+  const loginBridge=await fetch(origin+'/auth/bridge?'+bridgeQuery.toString(),{redirect:'manual'});
+  assert.equal(loginBridge.status,200);
+  assert.match(await loginBridge.text(),/id="auth-form"/);
   const bridgePage=await fetch(origin+'/auth/bridge?'+bridgeQuery.toString(),{headers:{Cookie:cookieA},redirect:'manual'});
   assert.equal(bridgePage.status,303);
   const returned=new URL(bridgePage.headers.get('location'));
@@ -122,6 +125,8 @@ test('sessions, CSRF, account isolation, server reward and one-time loot', async
   assert.equal(fragment.get('tm_state'),bridgeState);
   const code=fragment.get('tm_auth_code');
   assert.ok(code);
+  const denied=await api('/api/auth/bridge/exchange',{method:'POST',origin:'https://attacker.example',body:{code,verifier}});
+  assert.equal(denied.status,403,'PKCE exchange must be bound to the allowlisted website Origin');
   const exchanged=await api('/api/auth/bridge/exchange',{method:'POST',body:{code,verifier}});
   assert.equal(exchanged.status,200);
   assert.equal(typeof exchanged.json.accessToken,'string');
