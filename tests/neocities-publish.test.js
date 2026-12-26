@@ -85,7 +85,7 @@ test('cross-origin frontend clients use bearer auth and omit third-party cookies
   const bridge = readFileSync(resolve(root, 'public/bridge.js'), 'utf8');
   const server = readFileSync(resolve(root, 'server.js'), 'utf8');
   const simulation = readFileSync(resolve(root, 'simulation-server.js'), 'utf8');
-  assert.match(portal, /apiCredentials=CROSS_ORIGIN_API\\?'omit':'same-origin'/);
+  assert.ok(portal.includes("const apiCredentials=CROSS_ORIGIN_API?'omit':'same-origin'"));
   assert.match(portal, /Authorization='Bearer '\+state\.accessToken/);
   assert.match(portal, /code_challenge:challenge/);
   assert.match(portal, /\/api\/auth\/bridge\/exchange/);
