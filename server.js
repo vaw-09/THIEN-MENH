@@ -281,6 +281,7 @@ runSafeMaintenance();
 const maintenanceTimer=setInterval(runSafeMaintenance,SELF_HEAL_INTERVAL_MS);
 maintenanceTimer.unref();
 app.get('/api/health',(_req,res)=>res.status(maintenanceState.lastStatus==='ok'?200:503).json({ok:maintenanceState.lastStatus==='ok',service:'thien-menh-api',version:3,maintenance:{lastRunAt:maintenanceState.lastRunAt,status:maintenanceState.lastStatus}}));
+app.get('/api/version',(_req,res)=>{let version='unknown';try{version=readFileSync(resolve(process.cwd(),'data/build-id'),'utf8').trim()||version}catch{}res.setHeader('Cache-Control','no-store');res.json({version});});
 app.get('/api/beta/status',(_req,res)=>{
   const registered=db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
   res.setHeader('Cache-Control','no-store');
