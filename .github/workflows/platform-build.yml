@@ -39,6 +39,31 @@ jobs:
           python scripts/verify_asset_pack.py
           npm test
           npm audit --audit-level=high
+      - name: Build Neocities static site
+        env:
+          TM_WEBSITE_ORIGIN: ${{ vars.TM_WEBSITE_ORIGIN }}
+          TM_PUBLIC_API_ORIGIN: ${{ vars.TM_PUBLIC_API_ORIGIN }}
+        run: node scripts/build-neocities-site.mjs
+      - name: Upload Neocities site artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: thien-menh-neocities-${{ github.sha }}
+          path: dist/neocities/
+          retention-days: 14
+      - name: Publish changed files to Neocities
+        if: github.event_name != 'pull_request'
+        env:
+          NEOCITIES_API_KEY: ${{ secrets.NEOCITIES_API_KEY }}
+          NEOCITIES_EXPECTED_SITE: ${{ vars.NEOCITIES_EXPECTED_SITE }}
+          TM_WEBSITE_ORIGIN: ${{ vars.TM_WEBSITE_ORIGIN }}
+          TM_PUBLIC_API_ORIGIN: ${{ vars.TM_PUBLIC_API_ORIGIN }}
+        run: |
+          if [[ -z "$NEOCITIES_API_KEY" ]]; then
+            echo "::notice::Neocities publish skipped. Add the NEOCITIES_API_KEY Actions secret to enable automatic publishing."
+            exit 0
+          fi
+          node scripts/build-neocities-site.mjs --require-public-config
+          node scripts/neocities-deploy.mjs dist/neocities
       - name: Upload web game
         uses: actions/upload-artifact@v4
         with:
