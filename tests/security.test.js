@@ -55,6 +55,10 @@ test('sessions, CSRF, account isolation, server reward and one-time loot', async
   const page=await fetch(origin+'/',{headers:{Origin:origin}});
   assert.equal(page.status,200);
   const html=await page.text();
+  const versionResponse=await fetch(origin+'/api/version');
+  assert.equal(versionResponse.status,200);
+  assert.equal(typeof (await versionResponse.json()).version,'string');
+  assert.ok(html.includes('/runtime/update-notice.js'));
   assert.match(html,/<canvas id="sky"/);
   assert.match(html,/<script nonce="[^"]+" defer src="\/runtime\/v7-patcher\.js"><\/script>/);
   assert.match(html,/<script nonce="[^"]+" defer src="\/portal\.js"><\/script>/);
