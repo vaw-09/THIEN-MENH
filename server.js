@@ -96,9 +96,15 @@ app.use(express.json({limit:'32kb',strict:true}));
 app.use((req,res,next)=>{ if(req.path.startsWith('/api/')) res.setHeader('Cache-Control','no-store'); next(); });
 
 function accountOrIpRateKey(req){
+  const now=Date.now(),authorization=req.get('authorization')||'';
+  const bearer=/^Bearer ([A-Za-z0-9_-]{40,128})$/.exec(authorization);
+  if(bearer){
+    const account=db.prepare('SELECT a.user_id FROM api_access_tokens a JOIN sessions s ON s.id=a.session_id WHERE a.token_hash=? AND a.revoked_at IS NULL AND a.expires_at>? AND s.revoked_at IS NULL AND s.expires_at>?').get(tokenHash(bearer[1]),now,now);
+    if(account)return 'account:'+account.user_id;
+  }
   const token=parseCookies(req.headers.cookie)[COOKIE];
   if(token&&token.length<=256){
-    const session=db.prepare('SELECT user_id FROM sessions WHERE token_hash=? AND revoked_at IS NULL AND expires_at>?').get(tokenHash(token),Date.now());
+    const session=db.prepare('SELECT user_id FROM sessions WHERE token_hash=? AND revoked_at IS NULL AND expires_at>?').get(tokenHash(token),now);
     if(session)return 'account:'+session.user_id;
   }
   return 'ip:'+ipKeyGenerator(req.ip||req.socket.remoteAddress||'127.0.0.1');
