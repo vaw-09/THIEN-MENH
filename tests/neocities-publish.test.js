@@ -35,6 +35,26 @@ test('Neocities build copies static files and generates separate HTTPS API/WSS e
   }
 });
 
+test('Neocities production build rejects a cross-site API hostname because session cookies would be third-party', () => {
+  const output = mkdtempSync(join(tmpdir(), 'tm-neocities-cross-site-'));
+  try {
+    const result = spawnSync(process.execPath, [build, '--require-public-config'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        TM_NEOCITIES_OUTPUT_DIR: output,
+        TM_WEBSITE_ORIGIN: 'https://example.org',
+        TM_PUBLIC_API_ORIGIN: 'https://game.example.net'
+      }
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /same-site/);
+  } finally {
+    rmSync(output, { recursive: true, force: true });
+  }
+});
+
 test('Neocities production build rejects HTTP and incomplete endpoint configuration', () => {
   const output = mkdtempSync(join(tmpdir(), 'tm-neocities-invalid-'));
   try {
@@ -64,6 +84,14 @@ test('cross-origin frontend clients include API cookies and use the generated co
   assert.match(combat, /apiUrl\(path\)/);
   assert.match(combat, /apiCredentials=API_BASE\?'include':'same-origin'/);
   assert.match(mmo, /THIEN_MENH_CONFIG\?\.simulationUrl/);
+  assert.match(portal, /replace\(\/\\\/\+\$\//);
+  assert.match(combat, /replace\(\/\\\/\+\$\//);
+
+  const online = readFileSync(resolve(root, 'scripts/termux-configure-online.sh'), 'utf8');
+  const doctor = readFileSync(resolve(root, 'scripts/termux-doctor.sh'), 'utf8');
+  assert.match(online, /set_env CORS_ORIGINS "\$SITE_ORIGIN"/);
+  assert.match(online, /TERMUX_SITE_ORIGIN=\$SITE_ORIGIN/);
+  assert.match(doctor, /Neocities HTTPS origin matches production CORS/);
 });
 
 test('Neocities deployer uses bearer secrets, changed-file hashes and never prunes remote files', () => {
@@ -72,5 +100,7 @@ test('Neocities deployer uses bearer secrets, changed-file hashes and never prun
   assert.match(deploy, /Authorization.*Bearer/);
   assert.match(deploy, /upload_hash/);
   assert.match(deploy, /No remote files were deleted/);
+  assert.match(deploy, /NEOCITIES_REQUIRE_SUPPORTER/);
+  assert.match(deploy, /10 \* 60 \* 1000/);
   assert.doesNotMatch(deploy, /apiKey\s*=\s*['"][^'"]{12,}/);
 });
