@@ -1,6 +1,6 @@
 'use strict';
-const CACHE='thien-menh-static-v12-content-hud';
-const SHELL=['/','/index.html','/manifest.webmanifest','/icon.svg','/combat-client.js','/portal.js','/runtime/quality.js','/runtime/world-stream.js','/runtime/renderer-bridge.js','/runtime/mmo-client.js','/runtime/content-hud.js','/data/world-content-v1.json','/runtime/v7-patcher.js','/world/manifest.json','/game-v7/manifest.json'];
+const CACHE='thien-menh-static-v12-auto-update';
+const SHELL=['/','/index.html','/manifest.webmanifest','/icon.svg','/combat-client.js','/portal.js','/runtime/quality.js','/runtime/world-stream.js','/runtime/renderer-bridge.js','/runtime/mmo-client.js','/runtime/content-hud.js','/data/world-content-v1.json','/runtime/v7-patcher.js','/runtime/update-notice.js','/world/manifest.json','/game-v7/manifest.json'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(SHELL);await self.skipWaiting()})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith('thien-menh-static-')&&key!==CACHE)await caches.delete(key);await self.clients.claim()})()));
 self.addEventListener('fetch',event=>{

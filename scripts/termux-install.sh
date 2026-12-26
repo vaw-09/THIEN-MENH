@@ -43,6 +43,7 @@ else
 fi
 echo "Installing dependencies and compiling Android native addons..."
 npm install --build-from-source --no-audit --no-fund
+node scripts/termux-ensure-backup-key.mjs
 node --input-type=module -e "import Database from 'better-sqlite3'; import argon2 from 'argon2'; import {WebSocketServer} from 'ws'; const db=new Database(':memory:'); db.prepare('select 1').get(); db.close(); if(typeof argon2.hash!=='function'||typeof WebSocketServer!=='function') process.exit(1); console.log('SQLite + Argon2 + WebSocket runtime modules load.');"
 npm run security:scan
 npm run verify:game

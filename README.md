@@ -82,3 +82,18 @@ See [docs/ANDROID_BUILD.md](./docs/ANDROID_BUILD.md) and [ops/nginx/example-game
 ## Termux public online mode
 
 Run `bash scripts/termux-configure-online.sh` after installation to set the real HTTPS domain and VPS SSH target. On the VPS, configure `ops/nginx/termux-reverse-tunnel.conf`; in one Termux session run `bash scripts/termux-start.sh`, and in another run `bash scripts/termux-tunnel.sh`. DNS points to the VPS public IPv4, not the phone: mobile carrier CGNAT usually prevents inbound access to the handset. The tunnel keeps API and simulation bound to loopback. Do not publish raw ports 8787/8790.
+
+
+## V12 — verified Termux updates and client synchronization
+
+The Termux start command now launches a supervisor and a GitHub-main watcher. The watcher only fast-forwards a clean checkout, refuses dependency/lockfile changes that would need native Termux rebuilds, creates an encrypted SQLite backup when a database exists, and runs the secret scan, game-source verification and full test suite before asking the supervisor to restart API + simulation. A failed test rolls the source tree back to the prior commit. The API exposes a no-cache build identifier; connected browser clients poll it and show a reload prompt after a verified server update. The service worker cache key is versioned for this release.
+
+This is a controlled code/asset update path, not an automatic production deployment for every possible dependency migration. Updates that change package dependencies are deliberately deferred for a manual Termux install/rebuild. The watcher requires a clean Git clone on the `main` branch and a valid encrypted-backup key.
+
+**Single-address LAN note:** the existing Android Termux services use API port 8787 and simulation port 8790. A bare `http://192.168.1.13` requires a TCP port-80 reverse proxy. Standard non-root Termux cannot bind ports below 1024; configure a router/LAN proxy or a hardened root-level redirect. The private IP is reachable only from the same routed private network, not from arbitrary Internet connections.
+
+## V13 — multiplayer presentation and Termux reliability
+
+The V13 branch extends the 20 Hz server snapshots with server-derived facing and idle/walk/run states. The Three.js bridge interpolates remote rotation and position, uses SkeletonUtils for rig-safe avatar cloning, and reuses available GLB animation clips. The combat controls now forward only server-confirmed action results to the renderer's animation/feedback bridge. Region streaming limits concurrent GLB loads and applies a device texture-anisotropy budget. Renderer initialization uses ACES filmic tone mapping and sRGB output.
+
+Termux Doctor now skips .env checks that cannot run before node_modules exists, avoiding misleading cascaded dotenv failures. The installer validates or generates a private 256-bit backup key, preserves a valid existing key, and refuses to rotate an invalid key when encrypted backups exist. See docs/AAA_ASSET_PIPELINE.md for the artist-owned AAA asset intake/export gates. The generated models remain procedural review proxies until production artist deliveries are reviewed and accepted.

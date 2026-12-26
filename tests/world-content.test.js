@@ -30,7 +30,7 @@ test('private Termux tunnel settings are ignored by Git', () => {
 test('Canvas HUD and Termux online scripts pass syntax checks', () => {
   const js = spawnSync(process.execPath, ['--check', 'public/runtime/content-hud.js'], { encoding: 'utf8' });
   assert.equal(js.status, 0, js.stderr);
-  for (const file of ['scripts/termux-configure-online.sh', 'scripts/termux-tunnel.sh', 'scripts/termux-start.sh', 'scripts/termux-doctor.sh']) {
+  for (const file of ['scripts/termux-configure-online.sh', 'scripts/termux-tunnel.sh', 'scripts/termux-start.sh', 'scripts/termux-supervisor.sh', 'scripts/termux-run-once.sh', 'scripts/termux-auto-update.sh', 'scripts/termux-doctor.sh']) {
     const sh = spawnSync('bash', ['-n', file], { encoding: 'utf8' });
     assert.equal(sh.status, 0, file + ': ' + sh.stderr);
   }
@@ -38,7 +38,7 @@ test('Canvas HUD and Termux online scripts pass syntax checks', () => {
 
 test('Termux LAN mode pins both services and the browser to the private simulation endpoint', () => {
   const setup = readFileSync(new URL('../scripts/termux-configure-lan.sh', import.meta.url), 'utf8');
-  const start = readFileSync(new URL('../scripts/termux-start.sh', import.meta.url), 'utf8');
+  const start = readFileSync(new URL('../scripts/termux-run-once.sh', import.meta.url), 'utf8');
   const client = readFileSync(new URL('../public/runtime/mmo-client.js', import.meta.url), 'utf8');
   assert.ok(setup.includes('192.168.1.13'));
   assert.ok(setup.includes('set_env HOST "$LAN_IP"'));

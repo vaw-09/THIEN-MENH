@@ -12,12 +12,13 @@ check "Clang" command -v clang
 check "Make" command -v make
 check "pkg-config" command -v pkg-config
 check "curl available" command -v curl
-check "Project dependencies installed" test -d node_modules
+DEPS_READY=0
+if [[ -d node_modules ]]; then check "Project dependencies installed" test -d node_modules; DEPS_READY=1; else check "Project dependencies installed" test -d node_modules; fi
 check "Private .env exists" test -f .env
 check "Simulation source exists" test -f simulation-server.js
 check "World streaming manifest exists" test -f public/world/manifest.json
 check "Artist export validator exists" test -f scripts/blender/validate_and_export.py
-if [[ -f .env ]]; then
+if [[ -f .env && "$DEPS_READY" == "1" ]]; then
   check "Backup encryption key is configured" node --input-type=module -e "import 'dotenv/config';if(!/^[a-f0-9]{64}$/i.test(process.env.BACKUP_ENCRYPTION_KEY||''))process.exit(1)"
   if [[ -f .termux-lan.env ]]; then
     LAN_IP="$(sed -n 's/^TERMUX_LAN_IP=//p' .termux-lan.env | head -n 1)"
@@ -45,9 +46,21 @@ check "World content JSON syntax" node --input-type=module -e "import fs from 'n
 check "Termux LAN setup shell syntax" bash -n scripts/termux-configure-lan.sh
 check "Termux online setup shell syntax" bash -n scripts/termux-configure-online.sh
 check "Termux reverse tunnel shell syntax" bash -n scripts/termux-tunnel.sh
+check "Termux auto-update shell syntax" bash -n scripts/termux-auto-update.sh
+check "Termux supervisor shell syntax" bash -n scripts/termux-supervisor.sh
+check "Termux service runner shell syntax" bash -n scripts/termux-run-once.sh
 if [[ -f data/thien-menh.sqlite ]]; then check "SQLite safe integrity check" npm run self-heal -- --check; else echo "[INFO] Database is created on first API start."; fi
-API_PORT="$(node --input-type=module -e "import 'dotenv/config';process.stdout.write(String(process.env.PORT||8787))")"
-SIM_PORT_VALUE="$(node --input-type=module -e "import 'dotenv/config';process.stdout.write(String(process.env.SIM_PORT||8790))")"
-node --input-type=module -e "import 'dotenv/config';const hosts=[process.env.HOST||'127.0.0.1',process.env.SIM_HOST||'127.0.0.1'];for(let i=0;i<2;i++){const name=i?'Simulation':'API',port=Number(process.argv[i+1]);try{const r=await fetch('http://'+hosts[i]+':'+port+(i?'/healthz':'/api/health'),{headers:i?{}:{'x-forwarded-proto':'https'},signal:AbortSignal.timeout(1000)});console.log('[ '+(r.ok?'UP ':'WARN')+' ] '+name+' HTTP '+r.status)}catch{console.log('[ INFO ] '+name+' is not currently running')}}" "$API_PORT" "$SIM_PORT_VALUE"
-if ((fail)); then echo "Doctor found blocking issues; inspect the first [FAIL] command." >&2; exit 1; fi
+if [[ "$DEPS_READY" == "1" ]]; then
+  API_PORT="$(node --input-type=module -e "import 'dotenv/config';process.stdout.write(String(process.env.PORT||8787))")"
+  SIM_PORT_VALUE="$(node --input-type=module -e "import 'dotenv/config';process.stdout.write(String(process.env.SIM_PORT||8790))")"
+  node --input-type=module -e "import 'dotenv/config';const hosts=[process.env.HOST||'127.0.0.1',process.env.SIM_HOST||'127.0.0.1'];for(let i=0;i<2;i++){const name=i?'Simulation':'API',port=Number(process.argv[i+1]);try{const r=await fetch('http://'+hosts[i]+':'+port+(i?'/healthz':'/api/health'),{headers:i?{}:{'x-forwarded-proto':'https'},signal:AbortSignal.timeout(1000)});console.log('[ '+(r.ok?'UP ':'WARN')+' ] '+name+' HTTP '+r.status)}catch{console.log('[ INFO ] '+name+' is not currently running')}} " "$API_PORT" "$SIM_PORT_VALUE"
+else
+  echo "[SKIP] API/simulation health probes (dependencies are not installed)."
+fi
+if ((fail)); then
+  echo "Doctor found blocking issues; inspect the [FAIL] commands above." >&2
+  if [[ "$DEPS_READY" != "1" ]]; then echo "Next step: bash scripts/termux-install.sh" >&2; fi
+  if [[ -f .env && "$DEPS_READY" == "1" ]]; then echo "For LAN play: bash scripts/termux-configure-lan.sh (enter the IP currently assigned to this phone)." >&2; fi
+  exit 1
+fi
 echo "All Termux preflight checks passed."

@@ -24,12 +24,12 @@ Default Termux configuration binds only to 127.0.0.1:8787 and 127.0.0.1:8790. Op
 
 ## Node.js and native addons
 
-The project requires Node.js >=24. Argon2 and better-sqlite3 are native modules. Termux is Android, not glibc Linux, so desktop prebuilds may not exist. The installer builds from source with Python, clang, make, pkg-config, SQLite/OpenSSL and the Termux Node headers, then tests the native imports. Do not remove these security dependencies or substitute insecure authentication/storage if a build fails.
+The project requires Node.js >=24. Argon2 and better-sqlite3 are native modules. Termux is Android, not glibc Linux, so desktop prebuilds may not exist. The installer builds from source with Python, clang, make, pkg-config, SQLite/OpenSSL and the Termux Node headers, then tests the native imports. It also validates `BACKUP_ENCRYPTION_KEY`; when the key is absent/placeholder and no encrypted backup exists, it generates a private 256-bit key in `.env` (mode 0600). If encrypted backups already exist, it refuses to rotate an invalid key so those backups are not silently orphaned. Do not remove these security dependencies or substitute insecure authentication/storage if a build fails.
 
 ## Operations
 
 - `scripts/termux-doctor.sh`: runtime, toolchain, native module, secret scan, manifest and SQLite checks.
-- `scripts/termux-start.sh`: starts API and simulation, waits for health checks, writes separate logs and stops both with Ctrl+C. It uses the optional Termux wake lock when installed.
+- `scripts/termux-start.sh`: starts a supervisor, API and simulation; the supervisor checks GitHub `main`, applies only fast-forward code/asset updates after encrypted DB backup, secret scan, game verification and tests, then restarts both services. Clients are notified to reload. Updates that change dependencies are deferred for manual installation. It uses the optional Termux wake lock when installed.
 - `scripts/termux-backup.sh`: creates an AES-256-GCM encrypted database backup using the key held in private `.env`.
 - `scripts/termux-configure-lan.sh`: binds the two services to one private Wi-Fi IPv4 and configures the exact HTTP Origin allowlist.
 - `scripts/termux-configure-online.sh`: configures the real HTTPS origin and creates private SSH tunnel settings.
@@ -49,8 +49,7 @@ bash scripts/termux-start.sh
 
 The configurator binds both API and simulation only to the exact private address entered (not to 0.0.0.0), sets the exact CORS/Origin allowlist and selects development HTTP mode for LAN play. Friends connected to the same trusted Wi-Fi open:
 
-- Portal: `http://192.168.1.13:8787`
-- Multiplayer WebSocket: `ws://192.168.1.13:8790/ws` (the client connects automatically).
+The current portal is `http://192.168.1.13:8787`; the WebSocket connects automatically through the configured simulation port. The GLB/PBR source assets are generated build outputs and are not committed as large binary files. For local 3D asset generation, install the Python toolchain with `python -m pip install -r requirements-3d.txt`, then run `npm run assets:generate` (and `npm run assets:pack` to verify the distributable archive). If the Android/Python toolchain cannot compile a package, use the CI-produced web/asset artifact rather than weakening the renderer or replacing GLB assets with unverified downloads. A bare `http://192.168.1.13` requires TCP port 80. Standard non-root Termux apps cannot bind privileged ports below 1024. To use the bare URL, configure a trusted router/LAN reverse proxy on port 80 to forward to the phone API port, or use a rooted device with a separately hardened port-forward rule. Do not run the full Node game server as root. The start script reports this constraint rather than pretending port 80 is active.
 
 All players need separate accounts and characters. Keep the Termux process running. Router/AP client isolation must be disabled, both devices must be on the same LAN, and the phone's IP must remain stable; reserve 192.168.1.13 in the router's DHCP settings. If the phone receives a different address, rerun the configurator with that address.
 

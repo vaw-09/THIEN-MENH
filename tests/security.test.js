@@ -55,6 +55,10 @@ test('sessions, CSRF, account isolation, server reward and one-time loot', async
   const page=await fetch(origin+'/',{headers:{Origin:origin}});
   assert.equal(page.status,200);
   const html=await page.text();
+  const versionResponse=await fetch(origin+'/api/version');
+  assert.equal(versionResponse.status,200);
+  assert.equal(typeof (await versionResponse.json()).version,'string');
+  assert.ok(html.includes('/runtime/update-notice.js'));
   assert.match(html,/<canvas id="sky"/);
   assert.match(html,/<script nonce="[^"]+" defer src="\/runtime\/v7-patcher\.js"><\/script>/);
   assert.match(html,/<script nonce="[^"]+" defer src="\/portal\.js"><\/script>/);
@@ -75,7 +79,7 @@ test('sessions, CSRF, account isolation, server reward and one-time loot', async
   assert.match(source,/runtime\/content-hud\.js/);
   assert.match(source,/THIEN_MENH_PATCH_V7_SOURCE/);
   const sw=await fetch(origin+'/sw.js');
-  assert.match(await sw.text(),/thien-menh-static-v12-content-hud/);
+  assert.match(await sw.text(),/thien-menh-static-v12-auto-update/);
   const betaInitial=await api('/api/beta/status');
   assert.deepEqual(betaInitial.json,{capacity:2,registered:0,remaining:2,full:false});
   const a=await api('/api/auth/register',{method:'POST',body:{username:'alpha_test',password:'A-long-passphrase-2026'}});

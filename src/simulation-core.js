@@ -58,6 +58,8 @@ export class SimulationWorld {
       z: Math.min(this.bounds.maxZ, Math.max(this.bounds.minZ, Number(identity.z) || 16)),
       directionX: 0,
       directionZ: 0,
+      rotationY: Number.isFinite(identity.rotationY) ? identity.rotationY : 0,
+      lastCombatEmoteAt: null,
       sequence: 0,
       lastInputAt: now,
       joinedAt: now,
@@ -85,8 +87,21 @@ export class SimulationWorld {
     player.sequence = input.sequence;
     player.directionX = direction.x;
     player.directionZ = direction.z;
+    if (Math.hypot(direction.x, direction.z) > 0.0001) player.rotationY = Math.atan2(-direction.x, -direction.z);
     player.lastInputAt = now;
     return { ok: true, sequence: player.sequence };
+  }
+
+  publishCombatEmote(connectionId, action, now = Date.now()) {
+    const player = this.players.get(connectionId);
+    if (!player) return { ok: false, reason: 'not_joined' };
+    if (!['attack', 'skill', 'dodge', 'parry'].includes(action)) return { ok: false, reason: 'action' };
+    if (player.lastCombatEmoteAt !== null && now - player.lastCombatEmoteAt < 180) {
+      return { ok: false, reason: 'cooldown' };
+    }
+    player.lastCombatEmoteAt = now;
+    // Cosmetic replication only: no damage, HP, XP, loot or combat state is accepted here.
+    return { ok: true, characterId: player.characterId, action };
   }
 
   teleport(connectionId, regionId, now = Date.now()) {
@@ -139,6 +154,9 @@ export class SimulationWorld {
         x: Number(other.x.toFixed(3)),
         z: Number(other.z.toFixed(3)),
         regionId: region?.id || 'frontier',
+        rotationY: Number(other.rotationY.toFixed(4)),
+        animationState: Math.hypot(other.directionX, other.directionZ) > 0.05 ? (other.sprint ? 'run' : 'walk') : 'idle',
+        sprint: other.sprint,
         self: other.connectionId === connectionId
       });
     }

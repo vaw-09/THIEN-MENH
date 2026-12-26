@@ -10,6 +10,7 @@ const animationPatterns={
  dodge:/dodge|roll|evade|dash/i,
  hit:/hit|damage|hurt/i,
  death:/death|die|dead/i,
+ parry:/parry|block|guard/i,
 };
 function chooseClip(clips,stateName){
  const pattern=animationPatterns[stateName]||animationPatterns.idle;
@@ -19,24 +20,29 @@ function makeMixer(root,clips){
  if(!root||!Array.isArray(clips)||!clips.length)return null;
  const mixer=new state.renderer.THREE.AnimationMixer(root),actions=new Map();
  for(const clip of clips)actions.set(clip.name,mixer.clipAction(clip));
- return {mixer,actions,clips,current:null,stateName:null,play(name,fade=.18){
+ return {mixer,actions,clips,current:null,stateName:null,play(name,fade=.18,oneShot=false){
    const clip=chooseClip(this.clips,name);if(!clip)return;
    const next=this.actions.get(clip.name);if(!next)return;
    if(this.current===next)return;
-   next.reset().fadeIn(fade).play();
+   next.reset();if(oneShot){next.setLoop(state.renderer.THREE.LoopOnce,1);next.clampWhenFinished=true}else{next.setLoop(state.renderer.THREE.LoopRepeat,Infinity);next.clampWhenFinished=false}next.fadeIn(fade).play();
    if(this.current)this.current.fadeOut(fade);
-   this.current=next;this.stateName=name;
+   this.current=next;this.stateName=name;return clip.duration;
  }};
 }
 function setHeroAnimation(name){
  const c=state.heroMixer;if(!c)return;c.play(name,name==='attack'||name==='skill'||name==='dodge'?.08:.2);
+}
+function bindRemoteAnimation(remote){
+ if(!state.heroMixer?.clips?.length||remote.controller)return;
+ remote.controller=makeMixer(remote.root,state.heroMixer.clips);
+ if(remote.controller)remote.controller.play(remote.animationState||'idle',0);
 }
 function ensureRemote(player){
  const api=state.renderer;
  if(!api||!player?.characterId||player.self)return null;
  let remote=state.remotes.get(player.characterId);
  if(!remote){
-  const root=api.player.clone(true);root.name='REMOTE_'+String(player.characterId).slice(0,8);
+  const root=api.createRemoteAvatar?.()||api.player.clone(true);root.name='REMOTE_'+String(player.characterId).slice(0,8);
   root.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=true;if(node.material?.clone){node.material=node.material.clone();if(node.material.color)node.material.color.lerp(new api.THREE.Color(0x9ec9c4),.12)}}});
   api.scene.add(root);
   remote={root,lastSeen:performance.now(),target:new api.THREE.Vector3()};state.remotes.set(player.characterId,remote);
@@ -56,7 +62,7 @@ function applySnapshot(packet){
   seen.add(p.characterId);ensureRemote(p);
  }
  for(const [id,remote] of state.remotes){
-  if(!seen.has(id)){api.scene.remove(remote.root);remote.root.traverse(node=>{if(node.geometry)node.geometry.dispose?.()});state.remotes.delete(id)}
+  if(!seen.has(id)){api.scene.remove(remote.root);remote.root.traverse(node=>{if(node.geometry)node.geometry.dispose?.();const materials=Array.isArray(node.material)?node.material:[node.material];for(const material of materials){if(!material)continue;for(const value of Object.values(material)){if(value?.isTexture)value.dispose?.()}material.dispose?.()}});state.remotes.delete(id)}
  }
  state.lastSnapshotAt=performance.now();
 }
@@ -67,7 +73,7 @@ function attach(api){
  if(quality)api.applyQuality?.(quality);
  const stream=window.THIEN_MENH_WORLD_STREAM;
  if(stream){
-  state.streamPromise=stream.configure({scene:api.scene,loader:api.gltfLoader,loadRadius:37,retainRadius:58})
+  state.streamPromise=stream.configure({scene:api.scene,loader:api.gltfLoader,renderer:api.renderer,loadRadius:37,retainRadius:58,maxConcurrentLoads:2})
    .then(()=>{state.streamReady=true;return stream.updatePosition(api.getPosition().x+GAME_OFFSET,api.getPosition().z+GAME_OFFSET)})
    .catch(error=>{console.warn('World streaming not ready:',error);state.streamReady=false});
  }
@@ -75,6 +81,7 @@ function attach(api){
  if(mmo){
   state.unsubscribe=mmo.subscribe(event=>{
    if(event.type==='snapshot')applySnapshot(event.payload);
+    if(event.type==='combat_emote'){const packet=event.payload||{},remote=state.remotes.get(packet.characterId);if(remote?.controller){const duration=remote.controller.play(packet.action,.06,true)||.5;remote.actionUntil=performance.now()+Math.min(3,Math.max(.2,duration))*1000}}
    if(event.type==='open')window.dispatchEvent(new CustomEvent('tm:multiplayer-ready'));
   });
   if(!mmo.getStatus||mmo.getStatus()==='idle')mmo.connect();
@@ -128,6 +135,7 @@ window.addEventListener('tm:boss-asset-ready',event=>{
  if(controller){controller.play('idle',0);state.creatureMixers.add(controller)}
 });
 window.addEventListener('tm:combat-animation',event=>setHeroAnimation(event.detail?.state||'attack'));
+window.addEventListener('tm:combat-confirmed',event=>{const detail=event.detail||{};if(detail.state)setHeroAnimation(detail.state);const damage=Number(detail.combatEvent?.damage||detail.enemyAction?.damage||0);if(!damage&&!detail.combatEvent)return;let label=document.getElementById('tm-combat-feedback');if(!label){label=document.createElement('div');label.id='tm-combat-feedback';label.setAttribute('aria-live','polite');label.style.cssText='position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:2147483001;padding:8px 14px;border:1px solid #c9a45f;border-radius:999px;background:#071622e8;color:#f6dc9f;font:700 13px system-ui,sans-serif;pointer-events:none;text-shadow:0 1px 8px #000';document.body.append(label)}label.textContent=damage>0?'−'+damage+' HP · MÁY CHỦ XÁC NHẬN':detail.combatEvent?.type==='boss_phase'?'BOSS CHUYỂN GIAI ĐOẠN':'ĐÃ ĐỠ ĐÒN';});
 window.addEventListener('tm:qualitychange',event=>state.renderer?.applyQuality?.(event.detail));
 window.addEventListener('pagehide',()=>{
  state.disposed=true;if(state.unsubscribe)state.unsubscribe();
