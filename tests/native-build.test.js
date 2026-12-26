@@ -46,3 +46,10 @@ test('Termux installer no longer passes removed npm config flags or environment 
   assert.doesNotMatch(installer, /export\s+npm_config_(build_from_source|nodedir|python)/);
   assert.doesNotMatch(installer, /npm install[^\n]*--build-from-source/);
 });
+
+test('security integration test is pinned to loopback and cleans up failed startup', () => {
+  const securityTest = readFileSync(resolve(root, 'tests/security.test.js'), 'utf8');
+  assert.match(securityTest, /NODE_ENV:'test', HOST:'127\.0\.0\.1'/);
+  assert.match(securityTest, /try \{\s*await waitReady\(\);\s*\} catch \(error\) \{\s*await stopChild\(\);/);
+  assert.match(securityTest, /child\.kill\('SIGKILL'\)/);
+});
