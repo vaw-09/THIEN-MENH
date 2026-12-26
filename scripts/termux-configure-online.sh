@@ -17,7 +17,7 @@ if(u.protocol!=="https:"||u.username||u.password||u.pathname!=="/"||u.search||u.
 process.stdout.write(u.origin);
 ' "$SITE_ORIGIN")"
 SITE_HOST="$(node --input-type=module -e 'process.stdout.write(new URL(process.argv[1]).hostname)' "$SITE_ORIGIN")"
-if [[ "$PUBLIC_HOST" != "$SITE_HOST" && "$PUBLIC_HOST" != *".$SITE_HOST" ]]; then
+if [[ "$PUBLIC_HOST" == "$SITE_HOST" || "$PUBLIC_HOST" != *".$SITE_HOST" ]]; then
   echo "API domain phải nằm cùng website domain (ví dụ game.tenmiencuaban.vn dưới tenmiencuaban.vn), để cookie phiên SameSite hoạt động an toàn." >&2
   exit 1
 fi
