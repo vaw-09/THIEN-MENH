@@ -298,7 +298,7 @@ function issueBridgeCode(sessionId,userId,redirectOrigin,challenge){
   })();
   return code;
 }
-app.get('/auth/bridge',(req,res)=>{
+app.get('/auth/bridge',bridgeLimit,(req,res)=>{
   const params=bridgeParameters(req);
   if(!params)return res.status(400).type('text').send('Yêu cầu xác thực liên miền không hợp lệ.');
   const cookie=parseCookies(req.headers.cookie)[COOKIE]||'';
