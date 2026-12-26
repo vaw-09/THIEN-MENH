@@ -180,6 +180,7 @@ test('sessions, CSRF, account isolation, server reward and one-time loot', async
   assert.ok(sameIpReads.every(x=>x.status===200),'per-account game quotas must not combine users sharing an IP');
   assert.equal((await api('/api/admin/metrics',{cookie:cookieB})).status,403);
   assert.equal((await api('/api/admin/anti-cheat',{cookie:cookieB})).status,403);
+  assert.equal((await api('/api/characters/'+idA,{method:'DELETE',cookie:cookieA,csrf:csrfA})).status,200,'character deletion must cascade through inventory and shop ledger safely');
   assert.equal((await api('/api/auth/logout',{method:'POST',cookie:cookieA,csrf:csrfA})).status,200);
   assert.equal((await api('/api/auth/me',{cookie:cookieA})).status,401);
 });
