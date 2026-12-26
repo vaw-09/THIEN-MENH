@@ -54,6 +54,7 @@ jobs:
           node --check tests/security.test.js
           python -m py_compile scripts/generate_aaa_assets.py scripts/build_asset_pack.py scripts/verify_asset_pack.py scripts/build_mobile_bundle.py scripts/blender/validate_and_export.py
           npm run verify:game
+          node scripts/termux-build-native.mjs --check
           node scripts/export-v7-source.js
       - name: Security and ownership tests
         run: npm test
