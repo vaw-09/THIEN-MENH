@@ -9,7 +9,8 @@ read -r -p "API domain trên VPS (ví dụ game.tenmiencuaban.vn; không nhập 
 PUBLIC_HOST="$(printf '%s' "$PUBLIC_HOST" | tr '[:upper:]' '[:lower:]')"
 ENDPOINT_KIND="$(node scripts/validate-public-endpoint.mjs "$PUBLIC_HOST" | awk '{print $1}')"
 
-read -r -p "Website origin Neocities (ví dụ https://tenmiencuaban.vn): " SITE_ORIGIN
+read -r -p "Website origin Neocities [https://cotatcabeta.neocities.org]: " SITE_ORIGIN
+SITE_ORIGIN="${SITE_ORIGIN:-https://cotatcabeta.neocities.org}"
 SITE_ORIGIN="$(node --input-type=module -e '
 const raw=String(process.argv[1]||"").trim();
 let u;try{u=new URL(raw)}catch{throw new Error("Website origin không hợp lệ.")}
@@ -70,5 +71,5 @@ echo "Mở phiên Termux thứ hai chạy: bash scripts/termux-tunnel.sh"
 echo "VPS cần nhận được TCP 80/443 và SSH; SSH server phải cho phép remote forwarding."
 echo "Website chính: $SITE_ORIGIN (Neocities static subdomain hoặc custom domain)."
 echo "API + WebSocket: https://$PUBLIC_HOST và wss://$PUBLIC_HOST/ws."
-echo "DNS website apex trỏ theo giá trị Neocities cung cấp; DNS API subdomain trỏ tới VPS."
+echo "Website Neocities dùng subdomain miễn phí; chỉ cần DNS cho hostname API trỏ về VPS."
 echo "Người chơi mở website Neocities; không dùng IP LAN 192.168.1.13."
