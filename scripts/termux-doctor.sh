@@ -5,9 +5,9 @@ cd "$ROOT"
 fail=0
 check(){ local label="$1"; shift; if "$@" >/dev/null 2>&1; then printf '[ OK ] %s\n' "$label"; else printf '[FAIL] %s\n' "$label"; fail=1; fi; }
 echo "THIÊN MỆNH Termux Doctor · device $(uname -m)"
-check "Node.js >=24" node --input-type=module -e 'if(Number(process.versions.node.split(".")[0])<24)process.exit(1)'
+check "Node.js >=24.15" node --input-type=module -e 'const [a,b]=process.versions.node.split(".").map(Number);if(a<24||(a===24&&b<15))process.exit(1)'
 check "npm available" command -v npm
-check "Python 3" command -v python3
+check "npm >=12 install-script policy" npm --versioncheck "Python 3" command -v python3
 check "Clang" command -v clang
 check "Make" command -v make
 check "pkg-config" command -v pkg-config
@@ -18,6 +18,7 @@ check "Private .env exists" test -f .env
 check "Simulation source exists" test -f simulation-server.js
 check "World streaming manifest exists" test -f public/world/manifest.json
 check "Artist export validator exists" test -f scripts/blender/validate_and_export.py
+check "Termux native builder exists" test -f scripts/termux-build-native.mjs
 if [[ -f .env && "$DEPS_READY" == "1" ]]; then
   check "Backup encryption key is configured" node --input-type=module -e "import 'dotenv/config';if(!/^[a-f0-9]{64}$/i.test(process.env.BACKUP_ENCRYPTION_KEY||''))process.exit(1)"
   if [[ -f .termux-lan.env ]]; then
@@ -30,6 +31,7 @@ if [[ -f .env && "$DEPS_READY" == "1" ]]; then
   check "Simulation port is valid" node --input-type=module -e "import 'dotenv/config';const p=Number(process.env.SIM_PORT||8790);if(!Number.isInteger(p)||p<1024||p>65535)process.exit(1)"
 fi
 if [[ -d node_modules ]]; then
+  check "Local node-gyp build tool" test -f node_modules/node-gyp/bin/node-gyp.js
   check "better-sqlite3 native addon" node --input-type=module -e "import Database from 'better-sqlite3';const d=new Database(':memory:');d.close()"
   check "Argon2 native addon" node --input-type=module -e "import argon2 from 'argon2';if(typeof argon2.hash!=='function')process.exit(1)"
   check "WebSocket dependency" node --input-type=module -e "import {WebSocketServer} from 'ws';if(typeof WebSocketServer!=='function')process.exit(1)"
@@ -42,6 +44,7 @@ check "Adaptive quality client syntax" node --check public/runtime/quality.js
 check "V7 renderer patcher syntax" node --check public/runtime/v7-patcher.js
 check "Renderer bridge syntax" node --check public/runtime/renderer-bridge.js
 check "Canvas content HUD syntax" node --check public/runtime/content-hud.js
+check "Termux native builder syntax" node --check scripts/termux-build-native.mjs
 check "World content JSON syntax" node --input-type=module -e "import fs from 'node:fs';JSON.parse(fs.readFileSync('public/data/world-content-v1.json','utf8'))"
 check "Termux LAN setup shell syntax" bash -n scripts/termux-configure-lan.sh
 check "Termux online setup shell syntax" bash -n scripts/termux-configure-online.sh
