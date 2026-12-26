@@ -7,7 +7,7 @@ check(){ local label="$1"; shift; if "$@" >/dev/null 2>&1; then printf '[ OK ] %
 echo "THIÊN MỆNH Termux Doctor · device $(uname -m)"
 check "Node.js >=24.15" node --input-type=module -e 'const [a,b]=process.versions.node.split(".").map(Number);if(a<24||(a===24&&b<15))process.exit(1)'
 check "npm available" command -v npm
-check "npm >=12 install-script policy" npm --versioncheck "Python 3" command -v python3
+check "npm >=12 install-script policy" node --input-type=module -e "import {execFileSync} from 'node:child_process';const v=execFileSync('npm', ['--version'], {encoding:'utf8'}).trim();if(Number(v.split('.')[0])<12)process.exit(1)"check "Python 3" command -v python3
 check "Clang" command -v clang
 check "Make" command -v make
 check "pkg-config" command -v pkg-config
