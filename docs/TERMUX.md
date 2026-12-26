@@ -122,3 +122,39 @@ The simulation remains a 20 Hz authoritative movement loop. Its timer now uses a
 Displayed RTT is the measured network round trip between that browser and the simulation process; it is not a promise of low Internet ping. Code can reduce local scheduling and input delay, but cannot remove Wi-Fi interference, router queueing, ISP/mobile carrier routing, distance to a VPS, Android thermal throttling or background process suspension. For same-LAN play, keep both devices on the same 5 GHz Wi-Fi where available, avoid downloads/streaming during play, keep the phone cool and plugged in, and disable router/AP client isolation. For players outside the home network, host the public endpoint on a VPS geographically close to most players and use HTTPS/WSS; tunnelling from a phone over mobile uplink is not a low-latency public MMO topology.
 
 When investigating high RTT, compare the in-game RTT on two devices on the same Wi-Fi, then compare it with a device on a different network. If only off-LAN players are slow, the uplink/route is the likely bottleneck; moving the simulation to a nearby VPS is the meaningful fix. If same-LAN RTT is also high, inspect Wi-Fi signal/channel congestion, router load and phone thermal/battery restrictions before raising tick or snapshot rates.
+
+## Dùng IPv4 public của VPS không cần mua domain
+
+Có thể dùng URL dạng `https://PUBLIC_VPS_IPV4` thay cho domain, nhưng IPv4 đó phải được cấp cho VPS và nhận được kết nối Internet đến TCP 80/443. Không dùng IP Wi-Fi/cục bộ của điện thoại.
+
+- `192.168.1.13`, `192.168.1.2`, toàn bộ `192.168.0.0/16`, `10.0.0.0/8`, `172.16.0.0/12` là IP private; không thể làm public origin.
+- `100.64.0.0/10` là Shared Address Space thường dùng cho CGNAT; cũng không phải endpoint public.
+- Một IP xuất hiện trong `ip addr` hoặc `networkInterfaces()` chưa chứng minh bạn sở hữu nó hoặc người ngoài có thể kết nối inbound. IP đó có thể thuộc VPN/interface ảo.
+- Điện thoại vẫn tạo SSH reverse tunnel đi ra VPS. VPS mới là cổng public; API và simulation trên điện thoại tiếp tục chỉ bind `127.0.0.1`.
+
+### Cấu hình
+
+1. Chuẩn bị VPS Linux có IPv4 public tĩnh. Mở TCP 80, 443 và SSH ở firewall của nhà cung cấp/VPS. SSH server phải cho phép TCP remote forwarding. Không mở trực tiếp 8787/8790 của điện thoại.
+2. Trên VPS cài Nginx và Certbot 5.4 trở lên. Tạo thư mục webroot ACME `/var/www/html/.well-known/acme-challenge`; trước khi cấp certificate, cấu hình tạm Nginx port 80 để phục vụ `/.well-known/acme-challenge/` từ `/var/www/html`.
+3. Trên VPS, thử cấp IP certificate tại staging trước:
+
+```bash
+sudo certbot certonly --staging --webroot --webroot-path /var/www/html \
+  --preferred-profile shortlived --ip-address PUBLIC_VPS_IPV4
+```
+
+4. Khi staging thành công, chạy lại không có `--staging`, thêm deploy hook để Nginx nạp certificate mới sau mỗi lần renew:
+
+```bash
+sudo certbot certonly --webroot --webroot-path /var/www/html \
+  --preferred-profile shortlived --ip-address PUBLIC_VPS_IPV4 \
+  --deploy-hook "systemctl reload nginx"
+```
+
+Let's Encrypt IP certificates có thời hạn khoảng 6 ngày; cần bật và kiểm tra tự động gia hạn Certbot. Certbot hiện lấy được IP certificate nhưng việc cài vào Nginx phải cấu hình thủ công. File thường nằm ở `/etc/letsencrypt/live/PUBLIC_VPS_IPV4/fullchain.pem` và `privkey.pem`. Xem hướng dẫn chính thức: https://letsencrypt.org/2026/03/11/shorter-certs-certbot
+
+5. Sao chép `ops/nginx/termux-reverse-tunnel-ip.conf` lên VPS; thay mọi chuỗi `PUBLIC_VPS_IPV4` bằng đúng IPv4 public của VPS. Bật cấu hình, chạy `sudo nginx -t` rồi `sudo systemctl reload nginx`.
+6. Trên Termux, từ repo `~/THIEN-MENH`, chạy `bash scripts/termux-configure-online.sh`. Ở câu hỏi đầu nhập IPv4 public của VPS (không nhập IP điện thoại); ở SSH target nhập `user@PUBLIC_VPS_IPV4`. Script tự từ chối dải private, CGNAT và dải reserved; nó không thay đổi `.env` cho tới khi kiểm tra endpoint và SSH target xong.
+7. Termux phiên A chạy `bash scripts/termux-start.sh`; phiên B chạy `bash scripts/termux-tunnel.sh`. Người chơi ở bất kỳ mạng nào truy cập `https://PUBLIC_VPS_IPV4`.
+
+IP public của VPS có thể thay đổi nếu không phải static/reserved. Khi đổi IP, cần cấp lại certificate, cập nhật Nginx và chạy lại cấu hình online trên điện thoại. Có domain riêng trỏ tới VPS thường thuận tiện hơn cho việc đổi nhà cung cấp.
