@@ -88,6 +88,8 @@ Open Termux session B:
 bash scripts/termux-tunnel.sh
 ```
 
+The tunnel script requests a Termux wake lock when the Termux:API command is installed and reconnects with bounded backoff when SSH/network drops. Keep Android battery optimization disabled for Termux and keep the phone cool; a wake lock does not prevent Android from force-stopping the app.
+
 Check from the VPS:
 
 ```bash
