@@ -134,6 +134,29 @@ wss.on('connection', (socket, req, identity) => {
       else send(socket, { type: 'teleport_ack', regionId: result.regionId });
       return;
     }
+    if (packet.type === 'combat_emote' && Object.keys(packet).length === 2 && typeof packet.action === 'string') {
+      const result = world.publishCombatEmote(connectionId, packet.action, current);
+      if (!result.ok) {
+        send(socket, { type: 'error', code: result.reason });
+        return;
+      }
+      const source = world.players.get(connectionId);
+      const radiusSquared = world.aoiRadius * world.aoiRadius;
+      for (const [targetId, entry] of sockets) {
+        if (targetId === connectionId) continue;
+        const target = world.players.get(targetId);
+        if (!target) continue;
+        const dx = target.x - source.x, dz = target.z - source.z;
+        if (dx * dx + dz * dz > radiusSquared) continue;
+        send(entry.socket, {
+          type: 'combat_emote',
+          characterId: result.characterId,
+          action: result.action,
+          serverTime: current
+        });
+      }
+      return;
+    }
     if (packet.type === 'ping' && Object.keys(packet).length === 2 && Number.isFinite(packet.clientTime)) {
       send(socket, { type: 'pong', clientTime: packet.clientTime, serverTime: Date.now() });
       return;
