@@ -106,6 +106,7 @@ function accountOrIpRateKey(req){
 const apiLimit=rateLimit({windowMs:60000,limit:300,keyGenerator:accountOrIpRateKey,standardHeaders:'draft-7',legacyHeaders:false});
 const authLimit=rateLimit({windowMs:15*60000,limit:8,skipSuccessfulRequests:true,standardHeaders:'draft-7',legacyHeaders:false});
 const registerLimit=rateLimit({windowMs:3600000,limit:4,standardHeaders:'draft-7',legacyHeaders:false});
+const bridgeLimit=rateLimit({windowMs:60000,limit:30,standardHeaders:'draft-7',legacyHeaders:false});
 const gameLimit=rateLimit({windowMs:60000,limit:35,keyGenerator:accountOrIpRateKey,standardHeaders:'draft-7',legacyHeaders:false});
 const combatLimit=rateLimit({windowMs:60000,limit:120,keyGenerator:accountOrIpRateKey,standardHeaders:'draft-7',legacyHeaders:false});
 app.use('/api',apiLimit);
@@ -164,16 +165,32 @@ function issueSession(userId,res){
   return csrfFor(token);
 }
 function auth(req,res,next){
+  const now=Date.now();
+  const authorization=req.get('authorization')||'';
+  const match=/^Bearer ([A-Za-z0-9_-]{40,128})$/.exec(authorization);
+  if(match){
+    const row=db.prepare("SELECT a.id AS accessTokenId,a.user_id,s.id AS sid,s.token_hash AS sessionTokenHash,s.last_seen_at,u.username,u.role FROM api_access_tokens a JOIN sessions s ON s.id=a.session_id JOIN users u ON u.id=a.user_id WHERE a.token_hash=? AND a.revoked_at IS NULL AND a.expires_at>? AND s.revoked_at IS NULL AND s.expires_at>?").get(tokenHash(match[1]),now,now);
+    if(!row)return res.status(401).json({error:'Mã truy cập đã hết hạn hoặc bị thu hồi. Hãy đăng nhập lại.'});
+    if(now-row.last_seen_at>300000)db.prepare('UPDATE sessions SET last_seen_at=? WHERE id=?').run(now,row.sid);
+    req.user={id:row.user_id,username:row.username,role:row.role,sessionId:row.sid};
+    req.authMode='bearer';
+    req.accessTokenId=row.accessTokenId;
+    req.sessionTokenHash=row.sessionTokenHash;
+    return next();
+  }
   const token=parseCookies(req.headers.cookie)[COOKIE];
   if(!token||token.length>256)return res.status(401).json({error:'Vui lòng đăng nhập.'});
-  const now=Date.now();
   const row=db.prepare("SELECT s.id AS sid,s.user_id,u.username,u.role,s.last_seen_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>?").get(tokenHash(token),now);
   if(!row){clearCookie(res);return res.status(401).json({error:'Phiên đăng nhập đã hết hạn hoặc bị thu hồi.'})}
   if(now-row.last_seen_at>300000)db.prepare('UPDATE sessions SET last_seen_at=? WHERE id=?').run(now,row.sid);
   req.user={id:row.user_id,username:row.username,role:row.role,sessionId:row.sid};
+  req.authMode='cookie';
+  req.sessionTokenHash=tokenHash(token);
   next();
 }
 function csrf(req,res,next){
+  // An explicit Authorization bearer token is not ambient browser state and is not sent by HTML forms.
+  if(req.authMode==='bearer')return next();
   const token=parseCookies(req.headers.cookie)[COOKIE]||'',given=req.get('x-csrf-token')||'';
   if(!token||given.length<32||given.length>128)return res.status(403).json({error:'Thiếu mã CSRF.'});
   const a=Buffer.from(tokenHash(given),'hex'),b=Buffer.from(tokenHash(csrfFor(token)),'hex');
@@ -325,9 +342,9 @@ app.post('/api/auth/login',authLimit,async(req,res)=>{
   res.json({user:{id:user.id,username:user.username,role:user.role},csrfToken});
 });
 app.get('/api/auth/me',auth,(req,res)=>res.json({user:db.prepare('SELECT id,username,role,created_at AS createdAt FROM users WHERE id=?').get(req.user.id)}));
-app.get('/api/auth/csrf',auth,(req,res)=>res.setHeader('Cache-Control','no-store').json({csrfToken:csrfFor(parseCookies(req.headers.cookie)[COOKIE])}));
-app.post('/api/auth/logout',auth,csrf,(req,res)=>{db.prepare('UPDATE sessions SET revoked_at=? WHERE id=?').run(Date.now(),req.user.sessionId);clearCookie(res);res.json({ok:true})});
-app.post('/api/auth/logout-all',auth,csrf,(req,res)=>{db.prepare('UPDATE sessions SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL').run(Date.now(),req.user.id);clearCookie(res);res.json({ok:true})});
+app.get('/api/auth/csrf',auth,(req,res)=>res.setHeader('Cache-Control','no-store').json({csrfToken:req.authMode==='bearer'?null:csrfFor(parseCookies(req.headers.cookie)[COOKIE]),bearer:req.authMode==='bearer'}));
+app.post('/api/auth/logout',auth,csrf,(req,res)=>{const now=Date.now();db.prepare('UPDATE sessions SET revoked_at=? WHERE id=?').run(now,req.user.sessionId);db.prepare('UPDATE api_access_tokens SET revoked_at=? WHERE session_id=? AND revoked_at IS NULL').run(now,req.user.sessionId);clearCookie(res);res.json({ok:true})});
+app.post('/api/auth/logout-all',auth,csrf,(req,res)=>{const now=Date.now();db.prepare('UPDATE sessions SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL').run(now,req.user.id);db.prepare('UPDATE api_access_tokens SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL').run(now,req.user.id);clearCookie(res);res.json({ok:true})});
 app.get('/api/account/sessions',auth,(req,res)=>{
   const sessions=db.prepare('SELECT id,created_at AS createdAt,last_seen_at AS lastSeenAt,expires_at AS expiresAt,CASE WHEN id=? THEN 1 ELSE 0 END AS current FROM sessions WHERE user_id=? AND revoked_at IS NULL AND expires_at>? ORDER BY created_at DESC').all(req.user.sessionId,req.user.id,Date.now());
   res.json({sessions});
