@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07131d">
+<meta name="referrer" content="no-referrer">
+<title>THIÊN MỆNH — Xác thực tiên môn</title>
+<style>
+:root{color-scheme:dark;font:15px/1.6 Inter,system-ui,sans-serif;background:#07131d;color:#e8dfc8}
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse at 50% 10%,#183943 0,transparent 48%),#07131d}
+main{width:min(100%,440px);border:1px solid #9f8b554d;border-radius:22px;background:linear-gradient(145deg,#102731f5,#06131bf7);padding:clamp(22px,6vw,36px);box-shadow:0 24px 100px #0009}
+.brand{text-align:center;color:#e4c783;letter-spacing:.22em;font-size:12px;font-weight:800}.sigil{margin:0 auto 12px;width:46px;height:46px;border:1px solid #c7a568;border-radius:50%;display:grid;place-items:center;font-size:22px}
+h1{margin:12px 0 4px;text-align:center;font:500 27px Georgia,serif;color:#f1dfb5}p{color:#9fb6b3;font-size:12px;text-align:center;margin:0 0 24px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border:1px solid #28464a;border-radius:10px;background:#06141e;margin-bottom:18px}
+button,input{font:inherit}button{cursor:pointer}.tab{border:0;border-radius:7px;padding:10px;background:transparent;color:#91a8a8;font-size:11px}.tab[aria-selected=true]{background:#244b49;color:#f2e4c6}
+label{display:block;margin:13px 0 6px;color:#b8c7bd;font-size:10px;letter-spacing:.13em}input{width:100%;min-height:48px;padding:12px 14px;color:#f3ead5;background:#030e16;border:1px solid #355158;border-radius:10px}input:focus{outline:2px solid #c9a965;outline-offset:2px}
+.primary{width:100%;min-height:49px;margin-top:20px;border:1px solid #e0c486;border-radius:10px;background:linear-gradient(110deg,#9b7842,#d1ad6d 55%,#a27c45);color:#1b1b16;font-weight:800;letter-spacing:.1em}.primary:disabled{opacity:.55;cursor:not-allowed}
+.note{min-height:32px;margin-top:13px;text-align:center;color:#9fb7b4;font-size:11px}.note.error{color:#f1a69a}.note.success{color:#9bd5b0}.foot{border-top:1px solid #294149;margin-top:15px;padding-top:14px;color:#718f95;font-size:10px;text-align:center}.hidden{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><div class="sigil" aria-hidden="true">✦</div>THIÊN MỆNH</div>
+  <h1 id="title">Trở về tiên môn</h1>
+  <p id="subtitle">Xác thực bảo mật để tiếp tục hành trình tu luyện.</p>
+  <div class="tabs" role="tablist" aria-label="Phương thức xác thực">
+    <button class="tab" id="login-tab" type="button" role="tab" aria-selected="true">ĐĂNG NHẬP</button>
+    <button class="tab" id="register-tab" type="button" role="tab" aria-selected="false">TẠO TÀI KHOẢN</button>
+  </div>
+  <form id="auth-form" novalidate>
+    <label for="username">TÊN ĐẠO HỮU</label>
+    <input id="username" name="username" autocomplete="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9_.-]+" required>
+    <label for="password">MẬT KHẨU</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="72" required>
+    <div id="confirm-wrap" class="hidden">
+      <label for="confirm">XÁC NHẬN MẬT KHẨU</label>
+      <input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="12" maxlength="72">
+    </div>
+    <button class="primary" id="submit" type="submit">TIẾN NHẬP TIÊN MÔN</button>
+  </form>
+  <div class="note" id="note" role="status" aria-live="polite">Phiên đăng nhập được lưu bằng cookie HttpOnly trên máy chủ game.</div>
+  <div class="foot">Mật khẩu chỉ gửi trực tiếp qua HTTPS tới máy chủ game. Mã truy cập cho website được cấp riêng và tự hết hạn.</div>
+</main>
+<script defer src="/bridge.js"></script>
+</body>
+</html>
