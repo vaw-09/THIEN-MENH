@@ -41,7 +41,7 @@ jobs:
           npm audit --audit-level=high
       - name: Build Neocities static site
         env:
-          TM_WEBSITE_ORIGIN: ${{ vars.TM_WEBSITE_ORIGIN }}
+          TM_WEBSITE_ORIGIN: ${{ vars.TM_WEBSITE_ORIGIN || 'https://cotatcabeta.neocities.org' }}
           TM_PUBLIC_API_ORIGIN: ${{ vars.TM_PUBLIC_API_ORIGIN }}
         run: node scripts/build-neocities-site.mjs
       - name: Upload Neocities site artifact
@@ -54,8 +54,8 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           NEOCITIES_API_KEY: ${{ secrets.NEOCITIES_API_KEY }}
-          NEOCITIES_EXPECTED_SITE: ${{ vars.NEOCITIES_EXPECTED_SITE }}
-          TM_WEBSITE_ORIGIN: ${{ vars.TM_WEBSITE_ORIGIN }}
+          NEOCITIES_EXPECTED_SITE: ${{ vars.NEOCITIES_EXPECTED_SITE || 'cotatcabeta' }}
+          TM_WEBSITE_ORIGIN: ${{ vars.TM_WEBSITE_ORIGIN || 'https://cotatcabeta.neocities.org' }}
           TM_PUBLIC_API_ORIGIN: ${{ vars.TM_PUBLIC_API_ORIGIN }}
         run: |
           if [[ -z "$NEOCITIES_API_KEY" ]]; then
