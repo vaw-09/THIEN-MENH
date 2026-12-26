@@ -28,8 +28,9 @@ test('Termux native builder creates bounded, explicit node-gyp plans for each ad
   assert.match(result.stdout, /--nodedir=/);
   assert.match(result.stdout, /--python=python3/);
   assert.match(result.stdout, /--jobs=2/);
-  assert.match(result.stdout, /--force_build=1/);
-  assert.match(result.stdout, /--napi_build_version=8/);
+  assert.match(result.stdout, /GYP_DEFINES=.*force_build=1/);
+  assert.match(result.stdout, /GYP_DEFINES=.*napi_build_version=8/);
+  assert.doesNotMatch(result.stdout, /--force_build=1|--napi_build_version=8/);
   assert.doesNotMatch(result.stdout, /--build-from-source/);
 });
 
