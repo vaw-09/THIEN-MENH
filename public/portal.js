@@ -1,6 +1,6 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id),state={mode:'login',user:null,csrf:null,characters:[],selected:null,beta:null,busy:false};
-const API_BASE=String(window.THIEN_MENH_CONFIG?.apiBaseUrl||'').replace(/\\/+$/,'');
+const API_BASE=String(window.THIEN_MENH_CONFIG?.apiBaseUrl||'').replace(/\/+$/,'');
 const apiUrl=path=>API_BASE?new URL(path,API_BASE+'/').href:path;
 const apiCredentials=API_BASE?'include':'same-origin';
 const note=(id,msg,kind='')=>{const e=$(id);if(e){e.textContent=msg;e.className='form-note'+(kind?' '+kind:'')}};
