@@ -99,7 +99,7 @@ function mountPanel(){
  });
  async function action(fn,animationState){
   if(!state.encounter||state.encounter.status!=='active')return;setBusy(true);
-  try{const data=await fn(state.encounter.id);render(data);if(animationState){window.dispatchEvent(new CustomEvent('tm:combat-animation',{detail:{state:animationState}}));window.dispatchEvent(new CustomEvent('tm:combat-confirmed',{detail:{state:animationState,combatEvent:data.combatEvent,enemyAction:data.enemyAction,encounter:data.encounter}}))}
+  try{const data=await fn(state.encounter.id);render(data);if(animationState){window.dispatchEvent(new CustomEvent('tm:combat-animation',{detail:{state:animationState}}));window.dispatchEvent(new CustomEvent('tm:combat-confirmed',{detail:{state:animationState,combatEvent:data.combatEvent,enemyAction:data.enemyAction,encounter:data.encounter}}));window.THIEN_MENH_MMO?.combatEmote?.(animationState)}
    if(data.combatEvent)status('Máy chủ: '+data.combatEvent.type+(data.combatEvent.damage?' · '+data.combatEvent.damage+' sát thương':''));
    if(data.enemyAction)status('Đối thủ: '+data.enemyAction.type+(data.enemyAction.damage?' · '+data.enemyAction.damage+' sát thương':''));
    if(data.drop){state.drop=data.drop;$('claim').disabled=false;status('Nhận được vật phẩm! Hãy nhấn Nhặt vật phẩm.')}
