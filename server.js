@@ -355,6 +355,8 @@ function runSafeMaintenance(){
     db.transaction(()=>{
       db.prepare("UPDATE combat_encounters SET status='expired',updated_at=? WHERE status='active' AND expires_at<=?").run(now,now);
       db.prepare('DELETE FROM loot_drops WHERE expires_at<? OR (claimed_at IS NOT NULL AND claimed_at<?)').run(now,now-86400000);
+      db.prepare('DELETE FROM auth_bridge_codes WHERE expires_at<? OR used_at IS NOT NULL').run(now);
+      db.prepare('DELETE FROM api_access_tokens WHERE expires_at<? OR revoked_at IS NOT NULL').run(now-86400000);
       db.prepare('DELETE FROM sessions WHERE (expires_at<? OR revoked_at IS NOT NULL) AND last_seen_at<?').run(now-30*86400000,now-30*86400000);
       db.prepare('DELETE FROM anti_cheat_events WHERE created_at<?').run(now-90*86400000);
       db.prepare('DELETE FROM anti_cheat_state WHERE restricted_until<? AND updated_at<?').run(now,now-90*86400000);
