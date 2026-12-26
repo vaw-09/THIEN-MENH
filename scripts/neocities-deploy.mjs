@@ -97,7 +97,7 @@ try {
   const ageMs = Date.now() - lastUpdated;
   if (Number.isFinite(lastUpdated) && ageMs >= 0 && ageMs < 10 * 60 * 1000) {
     const retryMinutes = Math.ceil((10 * 60 * 1000 - ageMs) / 60000);
-    process.stdout.write('Publish deferred to respect Neocities update guidance. Retry in about ' + retryMinutes + ' minute(s).\\n');
+    process.stdout.write('Publish deferred to respect Neocities update guidance. Retry in about ' + retryMinutes + ' minute(s).\n');
     process.exit(0);
   }
 
