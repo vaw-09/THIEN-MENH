@@ -5,11 +5,14 @@
 (()=>{
   'use strict';
   const listeners=new Set(),sequences=new Map();
+  const API_BASE=String(window.THIEN_MENH_CONFIG?.apiBaseUrl||'').replace(/\\/+$/,'');
+  const apiUrl=path=>API_BASE?new URL(path,API_BASE+'/').href:path;
+  const apiCredentials=API_BASE?'include':'same-origin';
   let csrfToken=null,csrfPromise=null;
   const emit=(type,payload)=>{const detail={type,payload};for(const fn of listeners){try{fn(detail)}catch(error){console.error(error)}}window.dispatchEvent(new CustomEvent('tm:combat',{detail}))};
   async function csrf(){
     if(csrfToken)return csrfToken;
-    if(!csrfPromise)csrfPromise=fetch('/api/auth/csrf',{credentials:'same-origin',cache:'no-store'}).then(async r=>{
+    if(!csrfPromise)csrfPromise=fetch(apiUrl('/api/auth/csrf'),{credentials:apiCredentials,cache:'no-store'}).then(async r=>{
       const data=await r.json().catch(()=>({}));
       if(!r.ok)throw new Error(data.error||'Bạn cần đăng nhập để chiến đấu.');
       csrfToken=data.csrfToken;return csrfToken;
@@ -20,7 +23,7 @@
     const headers={'Accept':'application/json'};
     if(body!==undefined)headers['Content-Type']='application/json';
     if(mutate)headers['X-CSRF-Token']=await csrf();
-    const response=await fetch(path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),credentials:'same-origin',cache:'no-store'});
+    const response=await fetch(apiUrl(path),{method,headers,body:body===undefined?undefined:JSON.stringify(body),credentials:apiCredentials,cache:'no-store'});
     const data=await response.json().catch(()=>({error:'Máy chủ trả về dữ liệu không hợp lệ.'}));
     if(!response.ok){
       if(response.status===401)csrfToken=null;
