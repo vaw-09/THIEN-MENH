@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-[[ -n "$PREFIX" && -x "$PREFIX/bin/pkg" ]] || { echo "Run inside the official Termux app." >&2; exit 1; }
+[[ -n "${PREFIX:-}" && -x "$PREFIX/bin/pkg" ]] || { echo "Run inside the official Termux app." >&2; exit 1; }
 [[ -f .env ]] || { echo "Run scripts/termux-install.sh first." >&2; exit 1; }
 read -r -p "Domain đã trỏ A record tới VPS (không nhập https://): " DOMAIN
 DOMAIN="$(printf '%s' "$DOMAIN" | tr '[:upper:]' '[:lower:]')"
@@ -27,6 +27,7 @@ TERMUX_SSH_TARGET=$TARGET
 TERMUX_SSH_PORT=$SSH_PORT
 EOF
 chmod 600 .termux-tunnel.env
+rm -f .termux-lan.env
 echo
 echo "Đã cấu hình production origin https://$DOMAIN."
 echo "API và simulation vẫn chỉ bind loopback; không mở cổng 8787/8790 ra Internet."

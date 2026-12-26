@@ -1,6 +1,7 @@
 node_modules/
 .env
 .termux-tunnel.env
+.termux-lan.env
 .env.*
 !.env.example
 data/*.sqlite

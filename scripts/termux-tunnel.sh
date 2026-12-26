@@ -2,7 +2,8 @@
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-[[ -n "$PREFIX" && -x "$PREFIX/bin/pkg" ]] || { echo "Run inside the official Termux app." >&2; exit 1; }
+[[ -n "${PREFIX:-}" && -x "$PREFIX/bin/pkg" ]] || { echo "Run inside the official Termux app." >&2; exit 1; }
+[[ ! -f .termux-lan.env ]] || { echo "LAN mode is active. Use the LAN URL or rerun termux-configure-online.sh before opening a VPS tunnel." >&2; exit 1; }
 [[ -f .termux-tunnel.env ]] || { echo "Run bash scripts/termux-configure-online.sh first." >&2; exit 1; }
 source .termux-tunnel.env
 [[ -n "$TERMUX_SSH_TARGET" ]] || { echo "Missing SSH target." >&2; exit 1; }

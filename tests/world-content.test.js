@@ -23,7 +23,8 @@ test('content catalogue has stable unique IDs for skills, pets, mounts and event
 
 test('private Termux tunnel settings are ignored by Git', () => {
   const ignore = readFileSync(new URL('../.gitignore', import.meta.url), 'utf8');
-  assert.match(ignore, /^\.termux-tunnel\.env$/m);
+  assert.match(ignore, /^\\.termux-tunnel\\.env$/m);
+  assert.match(ignore, /^\\.termux-lan\\.env$/m);
 });
 
 test('Canvas HUD and Termux online scripts pass syntax checks', () => {
@@ -33,4 +34,23 @@ test('Canvas HUD and Termux online scripts pass syntax checks', () => {
     const sh = spawnSync('bash', ['-n', file], { encoding: 'utf8' });
     assert.equal(sh.status, 0, file + ': ' + sh.stderr);
   }
+});
+
+test('Termux LAN mode pins both services and the browser to the private simulation endpoint', () => {
+  const setup = readFileSync(new URL('../scripts/termux-configure-lan.sh', import.meta.url), 'utf8');
+  const start = readFileSync(new URL('../scripts/termux-start.sh', import.meta.url), 'utf8');
+  const client = readFileSync(new URL('../public/runtime/mmo-client.js', import.meta.url), 'utf8');
+  assert.ok(setup.includes('192.168.1.13'));
+  assert.ok(setup.includes('set_env HOST "$LAN_IP"'));
+  assert.ok(setup.includes('set_env SIM_HOST "$LAN_IP"'));
+  assert.ok(setup.includes('set_env CORS_ORIGINS "http://$LAN_IP:8787"'));
+  assert.ok(start.includes('TERMUX_LAN_IP'));
+  assert.ok(start.includes('API_HOST" != "$LAN_IP"'));
+  assert.ok(client.includes("if(location.protocol==='https:')"));
+  assert.ok(client.includes("return scheme+'//'+location.hostname+':8790/ws'"));
+});
+
+test('Termux LAN setup script passes Bash syntax validation', () => {
+  const sh = spawnSync('bash', ['-n', 'scripts/termux-configure-lan.sh'], { encoding: 'utf8' });
+  assert.equal(sh.status, 0, sh.stderr);
 });

@@ -6,10 +6,9 @@ function emit(type,payload){const detail={type,payload};for(const fn of listener
 function endpoint(){
  const configured=window.THIEN_MENH_CONFIG?.simulationUrl;
  if(configured)return configured;
- const local=['localhost','127.0.0.1','::1'].includes(location.hostname);
  const scheme=location.protocol==='https:'?'wss:':'ws:';
- if(local)return scheme+'//'+location.hostname+':8790/ws';
- return scheme+'//'+location.host+'/ws';
+ if(location.protocol==='https:')return scheme+'//'+location.host+'/ws';
+ return scheme+'//'+location.hostname+':8790/ws';
 }
 function setStatus(value){state.status=value;const el=document.getElementById('tm-mmo-status');if(el)el.textContent=value;emit('status',value)}
 function connect(){
