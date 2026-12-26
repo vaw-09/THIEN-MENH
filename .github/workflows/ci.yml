@@ -47,6 +47,7 @@ jobs:
           node --check scripts/write-capacitor-config.js
           node --check tests/simulation.test.js
           node --check tests/world-content.test.js
+          node --check scripts/termux-ensure-backup-key.mjs
           bash -n scripts/termux-install.sh scripts/termux-doctor.sh scripts/termux-start.sh scripts/termux-backup.sh scripts/termux-configure-lan.sh scripts/termux-configure-online.sh scripts/termux-tunnel.sh scripts/termux-auto-update.sh scripts/termux-supervisor.sh scripts/termux-run-once.sh
           node --check tests/security.test.js
           python -m py_compile scripts/generate_aaa_assets.py scripts/build_asset_pack.py scripts/verify_asset_pack.py scripts/build_mobile_bundle.py scripts/blender/validate_and_export.py
