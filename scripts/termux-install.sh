@@ -15,7 +15,6 @@ pkg install -y git python clang make pkg-config libsqlite openssl nodejs-lts npm
 command -v node >/dev/null
 command -v npm >/dev/null
 command -v python3 >/dev/null
-NODE_VERSION="$(node -p 'process.versions.node')"
 NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])')"
 NODE_MINOR="$(node -p 'Number(process.versions.node.split(".")[1])')"
 if (( NODE_MAJOR < 24 || (NODE_MAJOR == 24 && NODE_MINOR < 15) )); then
@@ -27,7 +26,8 @@ if (( NPM_MAJOR < 12 )); then
   echo "npm >=12 is required for the project's reviewed per-package install-script policy. Found $(npm --version)." >&2
   exit 1
 fi
-export GYP_DEFINES="android_ndk_path=''"mkdir -p "$HOME/.gyp" "$ROOT/data" "$ROOT/backups" "$ROOT/logs"
+export GYP_DEFINES="android_ndk_path=''"
+mkdir -p "$HOME/.gyp" "$ROOT/data" "$ROOT/backups" "$ROOT/logs"
 if [[ ! -f "$HOME/.gyp/include.gypi" ]]; then
   printf '%s\n' '{"variables":{"android_ndk_path":""}}' > "$HOME/.gyp/include.gypi"
 fi
