@@ -99,7 +99,8 @@ When prompted:
 The configurator sets:
 - `HOST=127.0.0.1` and `SIM_HOST=127.0.0.1`;
 - production HTTPS, secure HttpOnly session cookies and one trusted proxy hop;
-- CORS allowlist limited to the Neocities website origin plus the exact public API origin;
+- `CORS_ORIGINS` limited to the Neocities website origin plus the exact public API origin;
+- `AUTH_BRIDGE_REDIRECT_ORIGINS` limited to the Neocities website origin only;
 - private SSH tunnel settings in ignored file `.termux-tunnel.env`.
 
 It does not store the Neocities API key in Termux or Git.
