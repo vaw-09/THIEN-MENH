@@ -101,3 +101,8 @@ Termux Doctor now skips .env checks that cannot run before node_modules exists, 
 ## V14 — npm 12 and Android native-addon recovery
 
 The Termux installer now targets Node.js 24.15+ and npm 12+, explicitly denies third-party install hooks for the pinned Argon2/better-sqlite3 versions, and runs a tracked native builder. It probes the packaged binaries first, builds only missing Android/Termux addons with the pinned node-gyp 13.2.0 and local Node headers, uses no more than two compiler jobs, and verifies SQLite plus Argon2id before setup passes. The obsolete `--build-from-source` npm flag and deprecated `npm_config_*` build variables have been removed. See `docs/TERMUX.md` for recovery commands; run them from the existing `~/THIEN-MENH` checkout rather than cloning over it.
+
+
+## Neocities website and Termux game hosting
+
+The project includes a static Neocities publishing workflow and a first-party PKCE login bridge for the Android Termux game server. See [docs/NEOCITIES_TERMUX.md](docs/NEOCITIES_TERMUX.md) for the current `cotatcabeta.neocities.org` deployment profile, VPS reverse tunnel and required GitHub Actions settings.
