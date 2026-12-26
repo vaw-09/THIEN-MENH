@@ -15,7 +15,7 @@ const ORIGINS = new Set((process.env.CORS_ORIGINS || (PROD ? '' : 'http://localh
 const MAX_CONNECTIONS = Math.max(1, Math.min(5000, Number.parseInt(process.env.SIM_MAX_CONNECTIONS || '100', 10) || 1000));
 const TICK_HZ = Math.max(5, Math.min(30, Number.parseInt(process.env.SIM_TICK_HZ || '20', 10) || 20));
 const SNAPSHOT_EVERY = Math.max(1, Math.round(TICK_HZ / 10));
-const MAX_MESSAGES_PER_SECOND = 24;
+const MAX_MESSAGES_PER_SECOND = 40; // 20 Hz movement plus ping and occasional action messages.
 const world = new SimulationWorld({ maxPlayers: MAX_CONNECTIONS });
 const sockets = new Map();
 const activeCharacters = new Set();
@@ -172,15 +172,31 @@ wss.on('connection', (socket, req, identity) => {
 
 let stopped = false;
 let heartbeat;
-const timer = setInterval(() => {
+let tickTimer = null;
+const tickIntervalMs = 1000 / TICK_HZ;
+let nextTickAt = performance.now() + tickIntervalMs;
+
+// Deadline-based scheduling reduces cumulative setInterval drift on Android
+// when the device briefly pauses JavaScript for GC or thermal throttling.
+function runSimulationTick() {
   if (stopped) return;
   world.tick(Date.now());
-  if (world.tickNumber % SNAPSHOT_EVERY !== 0) return;
-  for (const [connectionId, entry] of sockets) {
-    if (entry.socket.bufferedAmount > 256 * 1024) { entry.socket.close(1013, 'Client is too slow'); continue; }
-    send(entry.socket, { type: 'snapshot', ...world.snapshotFor(connectionId) });
+  if (world.tickNumber % SNAPSHOT_EVERY === 0) {
+    for (const [connectionId, entry] of sockets) {
+      if (entry.socket.bufferedAmount > 256 * 1024) {
+        entry.socket.close(1013, 'Client is too slow');
+        continue;
+      }
+      send(entry.socket, { type: 'snapshot', ...world.snapshotFor(connectionId) });
+    }
   }
-}, Math.floor(1000 / TICK_HZ));
+  const now = performance.now();
+  nextTickAt += tickIntervalMs;
+  if (nextTickAt < now - tickIntervalMs * 2) nextTickAt = now + tickIntervalMs;
+  tickTimer = setTimeout(runSimulationTick, Math.max(0, nextTickAt - performance.now()));
+}
+tickTimer = setTimeout(runSimulationTick, tickIntervalMs);
+
 heartbeat = setInterval(() => {
   for (const entry of sockets.values()) {
     if (entry.socket.readyState !== WebSocket.OPEN) continue;
@@ -196,7 +212,7 @@ heartbeat = setInterval(() => {
 function shutdown() {
   if (stopped) return;
   stopped = true;
-  clearInterval(timer);
+  if (tickTimer !== null) clearTimeout(tickTimer);
   clearInterval(heartbeat);
   for (const entry of sockets.values()) entry.socket.close(1001, 'Server shutting down');
   wss.close();
