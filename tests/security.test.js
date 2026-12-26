@@ -33,14 +33,15 @@ async function waitReady() {
   throw new Error('server startup failed: '+output);
 }
 async function stopChild() {
-  if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
-  if (child.exitCode === null) {
+  const isRunning = () => child.exitCode === null && child.signalCode === null;
+  if (isRunning()) child.kill('SIGTERM');
+  if (isRunning()) {
     await Promise.race([
       new Promise(resolve => child.once('exit', resolve)),
       sleep(2500)
     ]);
   }
-  if (child.exitCode === null) {
+  if (isRunning()) {
     child.kill('SIGKILL');
     await Promise.race([
       new Promise(resolve => child.once('exit', resolve)),
