@@ -19,7 +19,7 @@ test('public VPS IPv4 endpoints are accepted', () => {
   for (const ip of ['8.8.8.8', '135.174.108.137']) {
     const result = validate(ip);
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, new RegExp('^PUBLIC_IPV4 ' + ip.replaceAll('.', '\\.')));
+    assert.equal(result.stdout.trim(), 'PUBLIC_IPV4 ' + ip);
   }
 });
 
