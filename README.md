@@ -91,3 +91,9 @@ The Termux start command now launches a supervisor and a GitHub-main watcher. Th
 This is a controlled code/asset update path, not an automatic production deployment for every possible dependency migration. Updates that change package dependencies are deliberately deferred for a manual Termux install/rebuild. The watcher requires a clean Git clone on the `main` branch and a valid encrypted-backup key.
 
 **Single-address LAN note:** the existing Android Termux services use API port 8787 and simulation port 8790. A bare `http://192.168.1.13` requires a TCP port-80 reverse proxy. Standard non-root Termux cannot bind ports below 1024; configure a router/LAN proxy or a hardened root-level redirect. The private IP is reachable only from the same routed private network, not from arbitrary Internet connections.
+
+## V13 — multiplayer presentation and Termux reliability
+
+The V13 branch extends the 20 Hz server snapshots with server-derived facing and idle/walk/run states. The Three.js bridge interpolates remote rotation and position, uses SkeletonUtils for rig-safe avatar cloning, and reuses available GLB animation clips. The combat controls now forward only server-confirmed action results to the renderer's animation/feedback bridge. Region streaming limits concurrent GLB loads and applies a device texture-anisotropy budget. Renderer initialization uses ACES filmic tone mapping and sRGB output.
+
+Termux Doctor now skips .env checks that cannot run before node_modules exists, avoiding misleading cascaded dotenv failures. The installer validates or generates a private 256-bit backup key, preserves a valid existing key, and refuses to rotate an invalid key when encrypted backups exist. See docs/AAA_ASSET_PIPELINE.md for the artist-owned AAA asset intake/export gates. The generated models remain procedural review proxies until production artist deliveries are reviewed and accepted.
