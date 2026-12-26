@@ -62,7 +62,8 @@ try {
   const info = infoData.info || {};
   if (!info.sitename) throw new Error('The API key did not identify a Neocities site.');
   const expected = process.env.NEOCITIES_EXPECTED_SITE || '';
-  if (expected && expected !== info.sitename) throw new Error('API key belongs to "' + info.sitename + '", not expected site "' + expected + '".');
+  if (!expected) throw new Error('Set NEOCITIES_EXPECTED_SITE as a GitHub Actions variable to prevent publishing to an unintended Neocities site.');
+  if (expected !== info.sitename) throw new Error('API key belongs to "' + info.sitename + '", not expected site "' + expected + '".');
   process.stdout.write('Neocities target site: ' + info.sitename +
     ' (custom-domain supporter: ' + (info.supporter ? 'yes' : 'no') + ')\n');
 
