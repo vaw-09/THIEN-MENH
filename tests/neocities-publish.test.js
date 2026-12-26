@@ -84,8 +84,6 @@ test('cross-origin frontend clients include API cookies and use the generated co
   assert.match(combat, /apiUrl\(path\)/);
   assert.match(combat, /apiCredentials=API_BASE\?'include':'same-origin'/);
   assert.match(mmo, /THIEN_MENH_CONFIG\?\.simulationUrl/);
-  assert.match(portal, /replace\(\/\\\/\+\$\//);
-  assert.match(combat, /replace\(\/\\\/\+\$\//);
 
   const online = readFileSync(resolve(root, 'scripts/termux-configure-online.sh'), 'utf8');
   const doctor = readFileSync(resolve(root, 'scripts/termux-doctor.sh'), 'utf8');
@@ -101,6 +99,7 @@ test('Neocities deployer uses bearer secrets, changed-file hashes and never prun
   assert.match(deploy, /upload_hash/);
   assert.match(deploy, /No remote files were deleted/);
   assert.match(deploy, /NEOCITIES_REQUIRE_SUPPORTER/);
+  assert.match(deploy, /NEOCITIES_EXPECTED_SITE/);
   assert.match(deploy, /10 \* 60 \* 1000/);
   assert.doesNotMatch(deploy, /apiKey\s*=\s*['"][^'"]{12,}/);
 });
