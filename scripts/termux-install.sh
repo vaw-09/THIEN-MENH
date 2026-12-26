@@ -11,7 +11,7 @@ AVAILABLE_KB="$(df -Pk "$HOME" | awk 'NR==2 {print $4}')"
 if [[ "${AVAILABLE_KB:-0}" =~ ^[0-9]+$ ]] && (( AVAILABLE_KB < 800000 )); then echo "Warning: less than 800 MB free. Native compilation may fail." >&2; fi
 pkg update -y
 pkg upgrade -y
-pkg install -y git python clang make pkg-config libsqlite openssl nodejs-lts npm curl
+pkg install -y git python clang binutils-is-llvm make pkg-config libsqlite openssl nodejs-lts npm curl
 command -v node >/dev/null
 command -v npm >/dev/null
 command -v python3 >/dev/null
