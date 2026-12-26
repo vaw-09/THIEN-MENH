@@ -43,6 +43,6 @@ test('Termux installer no longer passes removed npm config flags or environment 
   assert.match(installer, /node scripts\/termux-build-native\.mjs/);
   assert.doesNotMatch(installer, /npm install --build-from-source/);
   assert.match(installer, /unset npm_config_build_from_source npm_config_nodedir npm_config_python/);
-  assert.doesNotMatch(installer, /export\\s+npm_config_(build_from_source|nodedir|python)/);
-  assert.doesNotMatch(installer, /npm install[^\\n]*--build-from-source/);
+  assert.doesNotMatch(installer, /export\s+npm_config_(build_from_source|nodedir|python)/);
+  assert.doesNotMatch(installer, /npm install[^\n]*--build-from-source/);
 });
