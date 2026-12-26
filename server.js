@@ -336,6 +336,8 @@ app.post('/api/auth/bridge/exchange',bridgeLimit,(req,res)=>{
     if(changed.changes!==1)return null;
     const accessToken=randomBytes(48).toString('base64url'),expiresAt=now+API_ACCESS_TTL;
     db.prepare('DELETE FROM api_access_tokens WHERE expires_at<? OR revoked_at IS NOT NULL').run(now);
+    const activeTokens=db.prepare('SELECT id FROM api_access_tokens WHERE session_id=? AND revoked_at IS NULL AND expires_at>? ORDER BY created_at DESC').all(row.sessionId,now);
+    for(const oldToken of activeTokens.slice(7))db.prepare('UPDATE api_access_tokens SET revoked_at=? WHERE id=?').run(now,oldToken.id);
     db.prepare('INSERT INTO api_access_tokens(id,user_id,session_id,token_hash,created_at,expires_at) VALUES(?,?,?,?,?,?)')
       .run(randomUUID(),row.userId,row.sessionId,tokenHash(accessToken),now,expiresAt);
     return {accessToken,expiresAt,user:{id:row.userId,username:row.username,role:row.role}};
