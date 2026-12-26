@@ -24,7 +24,7 @@ Default Termux configuration binds only to 127.0.0.1:8787 and 127.0.0.1:8790. Op
 
 ## Node.js and native addons
 
-The project requires Node.js >=24. Argon2 and better-sqlite3 are native modules. Termux is Android, not glibc Linux, so desktop prebuilds may not exist. The installer builds from source with Python, clang, make, pkg-config, SQLite/OpenSSL and the Termux Node headers, then tests the native imports. Do not remove these security dependencies or substitute insecure authentication/storage if a build fails.
+The project requires Node.js >=24. Argon2 and better-sqlite3 are native modules. Termux is Android, not glibc Linux, so desktop prebuilds may not exist. The installer builds from source with Python, clang, make, pkg-config, SQLite/OpenSSL and the Termux Node headers, then tests the native imports. It also validates `BACKUP_ENCRYPTION_KEY`; when the key is absent/placeholder and no encrypted backup exists, it generates a private 256-bit key in `.env` (mode 0600). If encrypted backups already exist, it refuses to rotate an invalid key so those backups are not silently orphaned. Do not remove these security dependencies or substitute insecure authentication/storage if a build fails.
 
 ## Operations
 
