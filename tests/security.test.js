@@ -17,7 +17,7 @@ await new Promise(resolve => probe.close(resolve));
 const origin = 'http://127.0.0.1:' + port;
 const child = spawn(process.execPath, ['server.js'], {
   cwd: root,
-  env: { ...process.env, NODE_ENV:'test', PORT:String(port), DB_FILE:database, CORS_ORIGINS:origin, TRUST_PROXY_HOPS:'0', BETA_MAX_PLAYERS:'2' },
+  env: { ...process.env, NODE_ENV:'test', HOST:'127.0.0.1', PORT:String(port), DB_FILE:database, CORS_ORIGINS:origin, TRUST_PROXY_HOPS:'0', BETA_MAX_PLAYERS:'2' },
   stdio:['ignore','pipe','pipe']
 });
 let output = '';
@@ -32,7 +32,29 @@ async function waitReady() {
   }
   throw new Error('server startup failed: '+output);
 }
-await waitReady();
+async function stopChild() {
+  if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
+  if (child.exitCode === null) {
+    await Promise.race([
+      new Promise(resolve => child.once('exit', resolve)),
+      sleep(2500)
+    ]);
+  }
+  if (child.exitCode === null) {
+    child.kill('SIGKILL');
+    await Promise.race([
+      new Promise(resolve => child.once('exit', resolve)),
+      sleep(500)
+    ]);
+  }
+  rmSync(temp,{recursive:true,force:true});
+}
+try {
+  await waitReady();
+} catch (error) {
+  await stopChild();
+  throw error;
+}
 async function api(path, options={}) {
   const headers={Origin:origin};
   if(options.body!==undefined)headers['Content-Type']='application/json';
@@ -46,11 +68,7 @@ const character = name => ({
   bodyBuild:'athletic',faceShape:'sharp',outfit:'battle',motionStyle:'heavy'
 });
 test('sessions, CSRF, account isolation, server reward and one-time loot', async t => {
-  t.after(async()=>{
-    child.kill('SIGTERM');
-    await Promise.race([new Promise(resolve=>child.once('exit',resolve)),sleep(2500)]);
-    rmSync(temp,{recursive:true,force:true});
-  });
+  t.after(stopChild);
   // Portal checks share this live server; keep them before the test teardown.
   const page=await fetch(origin+'/',{headers:{Origin:origin}});
   assert.equal(page.status,200);
