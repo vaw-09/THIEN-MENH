@@ -18,6 +18,8 @@ const BETA_MAX_PLAYERS = Math.max(1, Math.min(100, Number.parseInt(process.env.B
 const SELF_HEAL_INTERVAL_MS = Math.max(60000, Number.parseInt(process.env.SELF_HEAL_INTERVAL_MS || '300000', 10) || 300000);
 const PROD = process.env.NODE_ENV === 'production';
 const TTL = 7 * 24 * 60 * 60 * 1000;
+const API_ACCESS_TTL = 4 * 60 * 60 * 1000;
+const AUTH_BRIDGE_CODE_TTL = 90 * 1000;
 const COOKIE = PROD ? '__Host-tm_session' : 'tm_session';
 const secureCookie = PROD;
 const proxyHops = Number(process.env.TRUST_PROXY_HOPS || (PROD ? 1 : 0));
@@ -50,7 +52,10 @@ db.exec([
   "CREATE TABLE IF NOT EXISTS anti_cheat_events(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,character_id TEXT,encounter_id TEXT,signal TEXT NOT NULL,severity INTEGER NOT NULL,metadata_json TEXT NOT NULL,created_at INTEGER NOT NULL)",
   "CREATE INDEX IF NOT EXISTS idx_anti_cheat_owner_time ON anti_cheat_events(user_id,created_at)",
   "CREATE TABLE IF NOT EXISTS anti_cheat_state(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,window_started_at INTEGER NOT NULL,strike_count INTEGER NOT NULL DEFAULT 0,restricted_until INTEGER NOT NULL DEFAULT 0,updated_at INTEGER NOT NULL)",
-  "CREATE TABLE IF NOT EXISTS shop_transactions(id TEXT PRIMARY KEY,character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,request_id TEXT NOT NULL,item_key TEXT NOT NULL,price INTEGER NOT NULL CHECK(price>=0),inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id) ON DELETE CASCADE,created_at INTEGER NOT NULL,UNIQUE(character_id,request_id))"
+  "CREATE TABLE IF NOT EXISTS shop_transactions(id TEXT PRIMARY KEY,character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,request_id TEXT NOT NULL,item_key TEXT NOT NULL,price INTEGER NOT NULL CHECK(price>=0),inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id) ON DELETE CASCADE,created_at INTEGER NOT NULL,UNIQUE(character_id,request_id))",
+  "CREATE TABLE IF NOT EXISTS api_access_tokens(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,token_hash TEXT NOT NULL UNIQUE,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,revoked_at INTEGER)",
+  "CREATE INDEX IF NOT EXISTS idx_api_access_tokens_session ON api_access_tokens(session_id,expires_at)",
+  "CREATE TABLE IF NOT EXISTS auth_bridge_codes(code_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,redirect_origin TEXT NOT NULL,challenge TEXT NOT NULL,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,used_at INTEGER)"
 ].join(';'));
 if (!db.pragma('table_info(users)').some(c => c.name === 'role')) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'");
 if (!db.pragma('table_info(game_states)').some(c => c.name === 'spirit_stones')) db.exec("ALTER TABLE game_states ADD COLUMN spirit_stones INTEGER NOT NULL DEFAULT 0 CHECK(spirit_stones>=0)");
@@ -78,7 +83,7 @@ app.use((req,res,next) => {
 });
 app.use(cors({
   origin(origin,cb){ if (!origin || origins.has(origin)) return cb(null,true); return cb(new Error('Origin is not allowed')); },
-  credentials:true, methods:['GET','POST','PUT','DELETE'], allowedHeaders:['Content-Type','X-CSRF-Token']
+  credentials:true, methods:['GET','POST','PUT','DELETE'], allowedHeaders:['Content-Type','X-CSRF-Token','Authorization']
 }));
 app.use('/api',(req,res,next)=>{
   if (['GET','HEAD','OPTIONS'].includes(req.method)) return next();
