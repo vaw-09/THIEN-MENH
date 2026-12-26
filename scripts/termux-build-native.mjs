@@ -48,10 +48,17 @@ function buildPlan(name) {
     '--directory=' + addonDir
   ];
   if (IS_TERMUX) command.push('--nodedir=' + PREFIX);
-  // better-sqlite3 13 uses this GYP variable to force a local N-API build.
-  if (name === 'better-sqlite3') command.push('--force_build=1');
-  if (name === 'argon2') command.push('--napi_build_version=8');
   return command;
+}
+
+function getGypDefines(name) {
+  const values = [process.env.GYP_DEFINES || ''];
+  if (IS_TERMUX) values.push("android_ndk_path=''");
+  // better-sqlite3 13 uses this GYP variable to force a local N-API build.
+  if (name === 'better-sqlite3') values.push('force_build=1');
+  // argon2@0.45.3 publishes a Node-API 8 target in package metadata.
+  if (name === 'argon2') values.push('napi_build_version=8');
+  return values.filter(Boolean).join(' ');
 }
 
 function runBuild(name) {
@@ -77,6 +84,7 @@ function runBuild(name) {
       throw new Error('Termux Node headers are missing at $PREFIX/include/node/node.h. Run pkg reinstall nodejs-lts.');
     }
   }
+  env.GYP_DEFINES = getGypDefines(name);
   const result = spawnSync(process.execPath, [NODE_GYP, ...command], {
     cwd: ROOT,
     env,
@@ -92,7 +100,10 @@ async function main() {
   }
   if (IS_TERMUX && !PREFIX) throw new Error('PREFIX is not set. Run this script inside the official Termux app.');
   if (dryRun) {
-    for (const name of ['better-sqlite3', 'argon2']) console.log('[DRY RUN] ' + name + ': ' + buildPlan(name).join(' '));
+    for (const name of ['better-sqlite3', 'argon2']) {
+      console.log('[DRY RUN] ' + name + ': node-gyp ' + buildPlan(name).join(' '));
+      console.log('[DRY RUN] GYP_DEFINES=' + getGypDefines(name));
+    }
     return;
   }
   const results = [];
