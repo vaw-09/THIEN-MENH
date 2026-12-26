@@ -133,7 +133,7 @@ test('sessions, CSRF, account isolation, server reward and one-time loot', async
   assert.equal(exchanged.json.accessToken.length,64);
   const bearer='Bearer '+exchanged.json.accessToken;
   assert.equal((await api('/api/auth/me',{authorization:bearer})).status,200);
-  const bridgeCharacter=await api('/api/characters',{method:'POST',authorization:bearer,body:character('PKCE bearer session')});
+  const bridgeCharacter=await api('/api/characters',{method:'POST',authorization:bearer,body:character('Bearer Auth')});
   assert.equal(bridgeCharacter.status,201,'explicit bearer auth must not depend on third-party cookies or CSRF cookies');
   const bridgeReplay=await api('/api/auth/bridge/exchange',{method:'POST',body:{code,verifier}});
   assert.equal(bridgeReplay.status,401,'bridge codes must be single-use');
