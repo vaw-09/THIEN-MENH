@@ -142,7 +142,7 @@ export class SimulationWorld {
         z: Number(other.z.toFixed(3)),
         regionId: region?.id || 'frontier',
         rotationY: Number(other.rotationY.toFixed(4)),
-        animationState: Math.hypot(other.directionX, other.directionZ) > 0.05 && other.lastInputAt + 500 >= Date.now() ? (other.sprint ? 'run' : 'walk') : 'idle',
+        animationState: Math.hypot(other.directionX, other.directionZ) > 0.05 ? (other.sprint ? 'run' : 'walk') : 'idle',
         sprint: other.sprint,
         self: other.connectionId === connectionId
       });
