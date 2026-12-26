@@ -82,7 +82,7 @@ app.use((req,res,next) => {
   next();
 });
 app.use(cors({
-  origin(origin,cb){ if (!origin || origins.has(origin)) return cb(null,true); return cb(new Error('Origin is not allowed')); },
+  origin(origin,cb){ if (!origin || origins.has(origin)) return cb(null,true); return cb(null,false); },
   credentials:true, methods:['GET','POST','PUT','DELETE'], allowedHeaders:['Content-Type','X-CSRF-Token','Authorization']
 }));
 app.use('/api',(req,res,next)=>{
