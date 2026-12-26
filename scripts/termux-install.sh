@@ -26,6 +26,7 @@ if (( NPM_MAJOR < 12 )); then
   echo "npm >=12 is required for the project's reviewed per-package install-script policy. Found $(npm --version)." >&2
   exit 1
 fi
+unset npm_config_build_from_source npm_config_nodedir npm_config_python
 export GYP_DEFINES="android_ndk_path=''"
 mkdir -p "$HOME/.gyp" "$ROOT/data" "$ROOT/backups" "$ROOT/logs"
 if [[ ! -f "$HOME/.gyp/include.gypi" ]]; then
