@@ -5,6 +5,7 @@ import { createServer } from 'node:net';
 import { mkdtempSync, rmSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createHash, randomBytes } from 'node:crypto';
 import Database from 'better-sqlite3';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -57,12 +58,13 @@ try {
   throw error;
 }
 async function api(path, options={}) {
-  const headers={Origin:origin};
+  const headers={Origin:options.origin||origin};
   if(options.body!==undefined)headers['Content-Type']='application/json';
   if(options.cookie)headers.Cookie=options.cookie;
   if(options.csrf)headers['X-CSRF-Token']=options.csrf;
+  if(options.authorization)headers.Authorization=options.authorization;
   const response=await fetch(origin+path,{method:options.method||'GET',headers,body:options.body===undefined?undefined:JSON.stringify(options.body),redirect:'manual'});
-  return {status:response.status,json:await response.json().catch(()=>({})),setCookie:response.headers.get('set-cookie')};
+  return {status:response.status,json:await response.json().catch(()=>({})),setCookie:response.headers.get('set-cookie'),location:response.headers.get('location')};
 }
 const character = name => ({
   name,gender:'male',hair:'long',hairColor:'#111925',robeColor:'#173d4c',trimColor:'#c8a45c',skinTone:'#d9b18d',
@@ -104,10 +106,37 @@ test('sessions, CSRF, account isolation, server reward and one-time loot', async
   const a=await api('/api/auth/register',{method:'POST',body:{username:'alpha_test',password:'A-long-passphrase-2026'}});
   assert.equal(a.status,201);
   assert.match(a.setCookie,/HttpOnly/i);
-  assert.match(a.setCookie,/SameSite=Strict/i);
+  assert.match(a.setCookie,/SameSite=Lax/i);
   assert.equal(a.json.token,undefined);
   assert.equal(a.json.user.role,'user');
   const cookieA=a.setCookie.split(';')[0];
+  // Cross-origin login uses a first-party HTTPS redirect, PKCE and a single-use code.
+  const verifier=randomBytes(32).toString('base64url');
+  const bridgeState=randomBytes(32).toString('base64url');
+  const challenge=createHash('sha256').update(verifier).digest('base64url');
+  const bridgeQuery=new URLSearchParams({redirect_uri:origin,state:bridgeState,code_challenge:challenge,mode:'login'});
+  const loginBridge=await fetch(origin+'/auth/bridge?'+bridgeQuery.toString(),{redirect:'manual'});
+  assert.equal(loginBridge.status,200);
+  assert.match(await loginBridge.text(),/id="auth-form"/);
+  const bridgePage=await fetch(origin+'/auth/bridge?'+bridgeQuery.toString(),{headers:{Cookie:cookieA},redirect:'manual'});
+  assert.equal(bridgePage.status,303);
+  const returned=new URL(bridgePage.headers.get('location'));
+  const fragment=new URLSearchParams(returned.hash.slice(1));
+  assert.equal(fragment.get('tm_state'),bridgeState);
+  const code=fragment.get('tm_auth_code');
+  assert.ok(code);
+  const denied=await api('/api/auth/bridge/exchange',{method:'POST',origin:'https://attacker.example',body:{code,verifier}});
+  assert.equal(denied.status,403,'PKCE exchange must be bound to the allowlisted website Origin');
+  const exchanged=await api('/api/auth/bridge/exchange',{method:'POST',body:{code,verifier}});
+  assert.equal(exchanged.status,200);
+  assert.equal(typeof exchanged.json.accessToken,'string');
+  assert.equal(exchanged.json.accessToken.length,64);
+  const bearer='Bearer '+exchanged.json.accessToken;
+  assert.equal((await api('/api/auth/me',{authorization:bearer})).status,200);
+  const bridgeCharacter=await api('/api/characters',{method:'POST',authorization:bearer,body:character('Bearer Auth')});
+  assert.equal(bridgeCharacter.status,201,'explicit bearer auth must not depend on third-party cookies or CSRF cookies');
+  const bridgeReplay=await api('/api/auth/bridge/exchange',{method:'POST',body:{code,verifier}});
+  assert.equal(bridgeReplay.status,401,'bridge codes must be single-use');
   const csrfA=(await api('/api/auth/csrf',{cookie:cookieA})).json.csrfToken;
   assert.ok(csrfA);
   const noCsrf=await api('/api/characters',{method:'POST',cookie:cookieA,body:character('No CSRF')});
@@ -206,6 +235,7 @@ test('sessions, CSRF, account isolation, server reward and one-time loot', async
   assert.equal((await api('/api/characters/'+idA,{method:'DELETE',cookie:cookieA,csrf:csrfA})).status,200,'character deletion must cascade through inventory and shop ledger safely');
   assert.equal((await api('/api/auth/logout',{method:'POST',cookie:cookieA,csrf:csrfA})).status,200);
   assert.equal((await api('/api/auth/me',{cookie:cookieA})).status,401);
+  assert.equal((await api('/api/auth/me',{authorization:bearer})).status,401,'revoking the parent session must revoke all issued access tokens');
 });
 
 test('encrypted backup restores and rejects tampering', async t => {

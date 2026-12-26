@@ -1,12 +1,55 @@
 (()=>{'use strict';
-const $=id=>document.getElementById(id),state={mode:'login',user:null,csrf:null,characters:[],selected:null,beta:null,busy:false};
-const API_BASE=String(window.THIEN_MENH_CONFIG?.apiBaseUrl||'').replace(/\/+$/,'');
+const $=id=>document.getElementById(id),state={mode:'login',user:null,csrf:null,accessToken:null,characters:[],selected:null,beta:null,busy:false};
+const CONFIG=window.THIEN_MENH_CONFIG||{};
+const API_BASE=String(CONFIG.apiBaseUrl||'').replace(/\/+$/,'');
+const WEBSITE_ORIGIN=String(CONFIG.websiteOrigin||'');
+const REMOTE_SITE=Boolean(WEBSITE_ORIGIN&&location.origin===WEBSITE_ORIGIN);
+const CROSS_ORIGIN_API=Boolean(API_BASE&&new URL(API_BASE).origin!==location.origin);
 const apiUrl=path=>API_BASE?new URL(path,API_BASE+'/').href:path;
-const apiCredentials=API_BASE?'include':'same-origin';
+const apiCredentials=CROSS_ORIGIN_API?'omit':'same-origin';
+window.THIEN_MENH_AUTH=Object.freeze({getAccessToken:()=>state.accessToken});
 const note=(id,msg,kind='')=>{const e=$(id);if(e){e.textContent=msg;e.className='form-note'+(kind?' '+kind:'')}};
-async function request(path,o={}){const h={Accept:'application/json'};if(o.body!==undefined)h['Content-Type']='application/json';if(o.mutate){if(!state.csrf)await getCsrf();h['X-CSRF-Token']=state.csrf}
-const r=await fetch(apiUrl(path),{method:o.method||'GET',headers:h,body:o.body===undefined?undefined:JSON.stringify(o.body),credentials:apiCredentials,cache:'no-store'});const d=await r.json().catch(()=>({error:'Dữ liệu máy chủ không hợp lệ.'}));if(!r.ok){if(r.status===401)state.csrf=null;const e=new Error(d.error||('HTTP '+r.status));e.status=r.status;e.data=d;throw e}return d}
-async function getCsrf(){if(state.csrf)return state.csrf;state.csrf=(await request('/api/auth/csrf')).csrfToken;return state.csrf}
+function base64url(bytes){let value='';for(const byte of bytes)value+=String.fromCharCode(byte);return btoa(value).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+async function beginRemoteAuth(mode='login'){
+ if(!API_BASE){note('auth-note','Máy chủ game chưa được cấu hình. Cần HTTPS API endpoint để tiếp tục.','error');return}
+ const verifierBytes=crypto.getRandomValues(new Uint8Array(32));
+ const stateBytes=crypto.getRandomValues(new Uint8Array(32));
+ const verifier=base64url(verifierBytes),bridgeState=base64url(stateBytes);
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
+ const challenge=base64url(new Uint8Array(digest));
+ sessionStorage.setItem('tm.bridge.verifier',verifier);
+ sessionStorage.setItem('tm.bridge.state',bridgeState);
+ const query=new URLSearchParams({redirect_uri:location.origin,state:bridgeState,code_challenge:challenge,mode:mode==='register'?'register':'login'});
+ location.replace(API_BASE+'/auth/bridge?'+query.toString());
+}
+async function bootstrapRemoteAuth(){
+ if(!REMOTE_SITE)return true;
+ if(!API_BASE){$('beta-count').textContent='MÁY CHỦ CHƯA CẤU HÌNH';$('server-dot').style.background='#d68d74';$('server-label').textContent='CHƯA KẾT NỐI';showAuth('Website đã sẵn sàng, nhưng máy chủ game HTTPS chưa được cấu hình.');$('auth-submit').disabled=true;return false}
+ const params=new URLSearchParams(location.hash.startsWith('#')?location.hash.slice(1):'');
+ const code=params.get('tm_auth_code'),returnedState=params.get('tm_state');
+ if(!code){await beginRemoteAuth('login');return false}
+ history.replaceState(null,document.title,location.pathname+location.search);
+ const expectedState=sessionStorage.getItem('tm.bridge.state'),verifier=sessionStorage.getItem('tm.bridge.verifier');
+ sessionStorage.removeItem('tm.bridge.state');sessionStorage.removeItem('tm.bridge.verifier');
+ if(!expectedState||!verifier||returnedState!==expectedState)throw new Error('Xác thực website không khớp. Hãy đăng nhập lại.');
+ const response=await fetch(apiUrl('/api/auth/bridge/exchange'),{
+  method:'POST',headers:{Accept:'application/json','Content-Type':'application/json'},
+  credentials:'omit',cache:'no-store',body:JSON.stringify({code,verifier})
+ });
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data.error||'Không đổi được mã xác thực. Hãy đăng nhập lại.');
+ state.accessToken=data.accessToken;state.user=data.user;return true;
+}
+async function request(path,o={}){
+ const h={Accept:'application/json'};
+ if(o.body!==undefined)h['Content-Type']='application/json';
+ if(CROSS_ORIGIN_API&&state.accessToken)h.Authorization='Bearer '+state.accessToken;
+ if(o.mutate&&!state.accessToken){if(!state.csrf)await getCsrf();h['X-CSRF-Token']=state.csrf}
+ const r=await fetch(apiUrl(path),{method:o.method||'GET',headers:h,body:o.body===undefined?undefined:JSON.stringify(o.body),credentials:apiCredentials,cache:'no-store'});
+ const d=await r.json().catch(()=>({error:'Dữ liệu máy chủ không hợp lệ.'}));
+ if(!r.ok){if(r.status===401){state.csrf=null;if(CROSS_ORIGIN_API)state.accessToken=null}const e=new Error(d.error||('HTTP '+r.status));e.status=r.status;e.data=d;throw e}return d
+}
+async function getCsrf(){if(state.accessToken)return null;if(state.csrf)return state.csrf;state.csrf=(await request('/api/auth/csrf')).csrfToken;return state.csrf}
 function busy(v){state.busy=v;['auth-submit','enter-game','create-character','logout','refresh-lobby'].forEach(id=>{const e=$(id);if(e)e.disabled=v});$('auth-submit').textContent=v?'ĐANG KẾT NỐI…':(state.mode==='login'?'TIẾN NHẬP TIÊN MÔN':'KHAI MỞ TÀI KHOẢN')}
 function setMode(name){state.mode=name;document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.mode===name)));$('auth-title').textContent=name==='login'?'Trở về tiên môn':'Khai mở đạo lữ';$('auth-sub').textContent=name==='login'?'Đăng nhập để tiếp tục hành trình tu luyện.':'Tạo tài khoản beta, rồi chọn chân thân.';$('confirm-wrap').classList.toggle('hidden',name!=='register');$('password').autocomplete=name==='login'?'current-password':'new-password';$('auth-submit').textContent=name==='login'?'TIẾN NHẬP TIÊN MÔN':'KHAI MỞ TÀI KHOẢN';note('auth-note',state.beta?.full&&name==='register'?'Beta đã đủ 100 tài khoản. Bạn vẫn có thể đăng nhập.':'Phiên đăng nhập được bảo vệ bằng cookie HttpOnly.',state.beta?.full&&name==='register'?'error':'')}
 async function betaStatus(){try{state.beta=await request('/api/beta/status');$('beta-count').textContent=state.beta.full?'BETA ĐÃ ĐỦ SUẤT':'CÒN '+state.beta.remaining+'/'+state.beta.capacity+' SUẤT';$('server-dot').style.background='#79c6a3';$('server-label').textContent='THIÊN GIỚI TRỰC TUYẾN';const b=document.querySelector('[data-mode="register"]');b.disabled=state.beta.full;b.style.opacity=state.beta.full?'.4':'1';if(state.beta.full&&state.mode==='register')setMode('login')}catch(_){$('beta-count').textContent='MÁY CHỦ CHƯA SẴN SÀNG';$('server-dot').style.background='#d68d74';$('server-label').textContent='MẤT KẾT NỐI'}}
@@ -53,8 +96,9 @@ x.save();x.translate(w*.66,h*.53);x.rotate(-.18);x.beginPath();x.moveTo(-w*.34,0
 const ground=x.createLinearGradient(0,h*.73,0,h);ground.addColorStop(0,'rgba(6,20,25,0)');ground.addColorStop(1,'rgba(3,12,18,.88)');x.fillStyle=ground;x.fillRect(0,h*.7,w,h*.3);
 embers.forEach(p=>{if(!reduced){p.y-=p.v;if(p.y<h*.45){p.y=h*(.75+rand()*.3);p.x=rand()*w}}x.globalAlpha=p.a*(.65+.35*Math.sin(t*5+p.p));x.fillStyle='#d6bc7d';x.beginPath();x.arc(p.x+Math.sin(t*4+p.p)*5,p.y,p.r,0,Math.PI*2);x.fill()});x.globalAlpha=1}
 function loop(time){if(document.hidden)return;if(time-last>42){draw(time);last=time}raf=requestAnimationFrame(loop)}resize();draw(0);if(!reduced)raf=requestAnimationFrame(loop);addEventListener('resize',resize,{passive:true});document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelAnimationFrame(raf);else if(!reduced){last=0;raf=requestAnimationFrame(loop)}})}
-async function initialize(){setMode('login');await betaStatus();try{const d=await request('/api/auth/me');state.user=d.user;await getCsrf();showLobby();await loadCharacters()}catch(_){showAuth('Đăng nhập để đồng bộ nhân vật và tiến trình.')}}
-$('auth-form').addEventListener('submit',async ev=>{ev.preventDefault();if(state.busy)return;const username=$('username').value.trim(),password=$('password').value,confirm=$('confirm').value;
+async function initialize(){setMode('login');await betaStatus();try{const d=await request('/api/auth/me');state.user=d.user;await getCsrf();showLobby();await loadCharacters()}catch(error){showAuth(CROSS_ORIGIN_API&&!state.accessToken?'Phiên truy cập đã hết hạn. Hãy đăng nhập lại để tiếp tục.':'Đăng nhập để đồng bộ nhân vật và tiến trình.')}}
+$('auth-form').addEventListener('submit',async ev=>{ev.preventDefault();if(state.busy)return;if(REMOTE_SITE){note('auth-note','Đang mở trang xác thực HTTPS riêng của máy chủ game…');await beginRemoteAuth(state.mode);return}
+const username=$('username').value.trim(),password=$('password').value,confirm=$('confirm').value;
 if(username.length<3||username.length>32||!/^[A-Za-z0-9_.-]+$/.test(username)){note('auth-note','Tên tài khoản cần 3–32 ký tự hợp lệ.','error');return}
 if(password.length<12||new TextEncoder().encode(password).length>72){note('auth-note','Mật khẩu cần tối thiểu 12 ký tự và tối đa 72 byte UTF-8.','error');return}
 if(state.mode==='register'&&password!==confirm){note('auth-note','Mật khẩu xác nhận không khớp.','error');return}if(state.mode==='register'&&state.beta?.full){note('auth-note','Beta đã đủ chỗ. Bạn vẫn có thể đăng nhập.','error');return}
@@ -64,6 +108,6 @@ $('toggle-pass').addEventListener('click',()=>{const p=$('password'),show=p.type
 $('character-select').addEventListener('change',()=>selectCharacter($('character-select').value));$('toggle-create').addEventListener('click',()=>{$('create-panel').classList.toggle('hidden');$('new-name').focus()});
 $('create-character').addEventListener('click',async()=>{if(state.busy)return;const name=$('new-name').value.trim(),gender=$('new-gender').value;if(name.length<2||name.length>18){note('lobby-note','Đạo hiệu cần 2–18 ký tự.','error');return}busy(true);try{const body={name,gender,hair:gender==='female'?'ponytail':'long',hairColor:'#18232e',robeColor:gender==='female'?'#303b55':'#173f43',trimColor:'#c8a45c',skinTone:'#d7ae8b',bodyBuild:'athletic',faceShape:gender==='female'?'soft':'sharp',outfit:'immortal',motionStyle:gender==='female'?'grace':'sword'};const d=await request('/api/characters',{method:'POST',mutate:true,body});state.selected=d.character.id;await loadCharacters();note('lobby-note','Chân thân đã được khai mở và lưu phía máy chủ.','success')}catch(e){note('lobby-note',e.message,'error')}finally{busy(false)}});
 $('enter-game').addEventListener('click',enterGame);$('refresh-lobby').addEventListener('click',async()=>{busy(true);try{await loadCharacters()}catch(e){note('lobby-note',e.message,'error')}finally{busy(false)}});
-$('logout').addEventListener('click',async()=>{if(state.busy)return;busy(true);try{await request('/api/auth/logout',{method:'POST',mutate:true});state.csrf=null;showAuth('Đã đăng xuất và thu hồi phiên hiện tại.');setMode('login')}catch(e){note('lobby-note',e.message,'error')}finally{busy(false)}});
-canvasScene();initialize();if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(()=>{}),{once:true});
+$('logout').addEventListener('click',async()=>{if(state.busy)return;busy(true);try{await request('/api/auth/logout',{method:'POST',mutate:true});state.csrf=null;state.accessToken=null;showAuth('Đã đăng xuất và thu hồi phiên hiện tại.');setMode('login')}catch(e){note('lobby-note',e.message,'error')}finally{busy(false)}});
+canvasScene();bootstrapRemoteAuth().then(ok=>{if(ok)initialize()}).catch(error=>{showAuth(error.message||'Xác thực thất bại.');note('auth-note',error.message||'Xác thực thất bại.','error')});if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(()=>{}),{once:true});
 })();

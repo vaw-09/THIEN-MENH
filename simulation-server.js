@@ -28,6 +28,8 @@ const findCharacter = db.prepare(
   'SELECT id, user_id AS userId, name, data_json AS dataJson FROM characters WHERE id=? AND user_id=?'
 );
 const sessionStillValid = db.prepare('SELECT 1 FROM sessions s JOIN characters c ON c.user_id=s.user_id WHERE s.token_hash=? AND s.user_id=? AND s.revoked_at IS NULL AND s.expires_at>? AND c.id=?');
+const findAccessSession = db.prepare('SELECT a.id AS accessTokenId,s.user_id AS userId,s.id AS sessionId,s.token_hash AS sessionTokenHash,u.username,s.expires_at AS sessionExpiresAt FROM api_access_tokens a JOIN sessions s ON s.id=a.session_id JOIN users u ON u.id=a.user_id WHERE a.token_hash=? AND a.revoked_at IS NULL AND a.expires_at>? AND s.revoked_at IS NULL AND s.expires_at>?');
+const accessTokenStillValid = db.prepare('SELECT 1 FROM api_access_tokens a JOIN sessions s ON s.id=a.session_id WHERE a.id=? AND a.session_id=? AND a.revoked_at IS NULL AND a.expires_at>? AND s.revoked_at IS NULL AND s.expires_at>?');
 const hash = value => createHash('sha256').update(value).digest('hex');
 
 function cookies(header) {
@@ -55,10 +57,28 @@ function rejectUpgrade(socket, status, message) {
 }
 
 function authenticate(req, characterId) {
+  const now = Date.now();
+  // Browser WebSocket APIs cannot set Authorization headers. Use a short-lived
+  // bearer token in Sec-WebSocket-Protocol, not the URL where proxies log it.
+  const protocols = String(req.headers['sec-websocket-protocol'] || '').split(',').map(x => x.trim()).filter(Boolean);
+  const bearerProtocol = protocols.find(x => x.startsWith('tm-token.'));
+  if (bearerProtocol) {
+    const accessToken = bearerProtocol.slice('tm-token.'.length);
+    if (!/^[A-Za-z0-9_-]{64}$/.test(accessToken)) return null;
+    const session = findAccessSession.get(hash(accessToken), now, now);
+    if (!session || session.sessionExpiresAt <= now) return null;
+    const character = findCharacter.get(characterId, session.userId);
+    if (!character) return null;
+    return {
+      userId: session.userId, username: session.username,
+      characterId: character.id, characterName: character.name,
+      sessionTokenHash: session.sessionTokenHash, accessTokenId: session.accessTokenId, sessionId: session.sessionId
+    };
+  }
   const token = cookies(req.headers.cookie)[COOKIE];
   if (!token || token.length > 256) return null;
   const session = findSession.get(hash(token));
-  if (!session || session.expiresAt <= Date.now()) return null;
+  if (!session || session.expiresAt <= now) return null;
   const character = findCharacter.get(characterId, session.userId);
   if (!character) return null;
   return { userId: session.userId, username: session.username, characterId: character.id, characterName: character.name, sessionTokenHash: hash(token) };
@@ -200,7 +220,10 @@ tickTimer = setTimeout(runSimulationTick, tickIntervalMs);
 heartbeat = setInterval(() => {
   for (const entry of sockets.values()) {
     if (entry.socket.readyState !== WebSocket.OPEN) continue;
-    if (!sessionStillValid.get(entry.identity.sessionTokenHash, entry.identity.userId, Date.now(), entry.identity.characterId)) {
+    const heartbeatNow = Date.now();
+    const sessionValid = sessionStillValid.get(entry.identity.sessionTokenHash, entry.identity.userId, heartbeatNow, entry.identity.characterId);
+    const accessValid = !entry.identity.accessTokenId || accessTokenStillValid.get(entry.identity.accessTokenId, entry.identity.sessionId || null, heartbeatNow, heartbeatNow);
+    if (!sessionValid || !accessValid) {
       entry.socket.close(1008, 'Session revoked or expired');
       continue;
     }

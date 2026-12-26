@@ -34,6 +34,7 @@ jobs:
           node --check scripts/self-heal.js
           node --check scripts/load-test-100.js
           node --check public/portal.js
+          node --check public/bridge.js
           node --check public/combat-client.js
           node --check public/runtime/config.js
           node --check simulation-server.js
@@ -59,6 +60,7 @@ jobs:
           node --check tests/native-build.test.js
           bash -n scripts/termux-install.sh scripts/termux-doctor.sh scripts/termux-start.sh scripts/termux-backup.sh scripts/termux-configure-lan.sh scripts/termux-configure-online.sh scripts/termux-tunnel.sh scripts/termux-auto-update.sh scripts/termux-supervisor.sh scripts/termux-run-once.sh
           node --check tests/security.test.js
+          node --check tests/network-runtime.test.js
           python -m py_compile scripts/generate_aaa_assets.py scripts/build_asset_pack.py scripts/verify_asset_pack.py scripts/build_mobile_bundle.py scripts/blender/validate_and_export.py
           npm run verify:game
           node scripts/termux-build-native.mjs --check

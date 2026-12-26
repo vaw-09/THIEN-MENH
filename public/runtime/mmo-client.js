@@ -40,7 +40,12 @@ function connect(){
  let url;try{url=new URL(endpoint());url.searchParams.set('characterId',selected)}catch{setStatus('Địa chỉ mô phỏng không hợp lệ');return}
  setStatus('Đang kết nối tiên giới…');
  let ws;
- try{ws=new WebSocket(url)}catch(error){setStatus('Không tạo được kết nối mô phỏng');return}
+ try{
+   const token=window.THIEN_MENH_AUTH?.getAccessToken?.()||'';
+   // Keep bearer credentials out of the URL and access logs.
+   const protocols=token?['tm-auth.v1','tm-token.'+token]:undefined;
+   ws=protocols?new WebSocket(url,protocols):new WebSocket(url);
+  }catch(error){setStatus('Không tạo được kết nối mô phỏng');return}
  state.socket=ws;
  ws.addEventListener('open',()=>{
   state.sequence=0;

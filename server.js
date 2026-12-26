@@ -18,11 +18,15 @@ const BETA_MAX_PLAYERS = Math.max(1, Math.min(100, Number.parseInt(process.env.B
 const SELF_HEAL_INTERVAL_MS = Math.max(60000, Number.parseInt(process.env.SELF_HEAL_INTERVAL_MS || '300000', 10) || 300000);
 const PROD = process.env.NODE_ENV === 'production';
 const TTL = 7 * 24 * 60 * 60 * 1000;
+const API_ACCESS_TTL = 4 * 60 * 60 * 1000;
+const AUTH_BRIDGE_CODE_TTL = 90 * 1000;
 const COOKIE = PROD ? '__Host-tm_session' : 'tm_session';
 const secureCookie = PROD;
 const proxyHops = Number(process.env.TRUST_PROXY_HOPS || (PROD ? 1 : 0));
 const origins = new Set((process.env.CORS_ORIGINS || (PROD ? '' : 'http://localhost:' + PORT)).split(',').map(x => x.trim()).filter(Boolean));
+const bridgeOrigins = new Set((process.env.AUTH_BRIDGE_REDIRECT_ORIGINS || (PROD ? '' : [...origins].join(','))).split(',').map(x => x.trim()).filter(Boolean));
 if (PROD && (!origins.size || [...origins].some(x => !x.startsWith('https://')))) throw new Error('Set exact HTTPS CORS_ORIGINS before production startup.');
+if (PROD && (!bridgeOrigins.size || [...bridgeOrigins].some(x => !x.startsWith('https://') || !origins.has(x)))) throw new Error('Set AUTH_BRIDGE_REDIRECT_ORIGINS to the exact HTTPS website origins, contained in CORS_ORIGINS.');
 
 const publicDir = resolve(process.cwd(), 'public');
 const dbPath = resolve(process.env.DB_FILE || './data/thien-menh.sqlite');
@@ -50,7 +54,10 @@ db.exec([
   "CREATE TABLE IF NOT EXISTS anti_cheat_events(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,character_id TEXT,encounter_id TEXT,signal TEXT NOT NULL,severity INTEGER NOT NULL,metadata_json TEXT NOT NULL,created_at INTEGER NOT NULL)",
   "CREATE INDEX IF NOT EXISTS idx_anti_cheat_owner_time ON anti_cheat_events(user_id,created_at)",
   "CREATE TABLE IF NOT EXISTS anti_cheat_state(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,window_started_at INTEGER NOT NULL,strike_count INTEGER NOT NULL DEFAULT 0,restricted_until INTEGER NOT NULL DEFAULT 0,updated_at INTEGER NOT NULL)",
-  "CREATE TABLE IF NOT EXISTS shop_transactions(id TEXT PRIMARY KEY,character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,request_id TEXT NOT NULL,item_key TEXT NOT NULL,price INTEGER NOT NULL CHECK(price>=0),inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id) ON DELETE CASCADE,created_at INTEGER NOT NULL,UNIQUE(character_id,request_id))"
+  "CREATE TABLE IF NOT EXISTS shop_transactions(id TEXT PRIMARY KEY,character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,request_id TEXT NOT NULL,item_key TEXT NOT NULL,price INTEGER NOT NULL CHECK(price>=0),inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id) ON DELETE CASCADE,created_at INTEGER NOT NULL,UNIQUE(character_id,request_id))",
+  "CREATE TABLE IF NOT EXISTS api_access_tokens(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,token_hash TEXT NOT NULL UNIQUE,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,revoked_at INTEGER)",
+  "CREATE INDEX IF NOT EXISTS idx_api_access_tokens_session ON api_access_tokens(session_id,expires_at)",
+  "CREATE TABLE IF NOT EXISTS auth_bridge_codes(code_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,redirect_origin TEXT NOT NULL,challenge TEXT NOT NULL,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,used_at INTEGER)"
 ].join(';'));
 if (!db.pragma('table_info(users)').some(c => c.name === 'role')) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'");
 if (!db.pragma('table_info(game_states)').some(c => c.name === 'spirit_stones')) db.exec("ALTER TABLE game_states ADD COLUMN spirit_stones INTEGER NOT NULL DEFAULT 0 CHECK(spirit_stones>=0)");
@@ -77,8 +84,8 @@ app.use((req,res,next) => {
   next();
 });
 app.use(cors({
-  origin(origin,cb){ if (!origin || origins.has(origin)) return cb(null,true); return cb(new Error('Origin is not allowed')); },
-  credentials:true, methods:['GET','POST','PUT','DELETE'], allowedHeaders:['Content-Type','X-CSRF-Token']
+  origin(origin,cb){ if (!origin || origins.has(origin)) return cb(null,true); return cb(null,false); },
+  credentials:true, methods:['GET','POST','PUT','DELETE'], allowedHeaders:['Content-Type','X-CSRF-Token','Authorization']
 }));
 app.use('/api',(req,res,next)=>{
   if (['GET','HEAD','OPTIONS'].includes(req.method)) return next();
@@ -91,9 +98,15 @@ app.use(express.json({limit:'32kb',strict:true}));
 app.use((req,res,next)=>{ if(req.path.startsWith('/api/')) res.setHeader('Cache-Control','no-store'); next(); });
 
 function accountOrIpRateKey(req){
+  const now=Date.now(),authorization=req.get('authorization')||'';
+  const bearer=/^Bearer ([A-Za-z0-9_-]{40,128})$/.exec(authorization);
+  if(bearer){
+    const account=db.prepare('SELECT a.user_id FROM api_access_tokens a JOIN sessions s ON s.id=a.session_id WHERE a.token_hash=? AND a.revoked_at IS NULL AND a.expires_at>? AND s.revoked_at IS NULL AND s.expires_at>?').get(tokenHash(bearer[1]),now,now);
+    if(account)return 'account:'+account.user_id;
+  }
   const token=parseCookies(req.headers.cookie)[COOKIE];
   if(token&&token.length<=256){
-    const session=db.prepare('SELECT user_id FROM sessions WHERE token_hash=? AND revoked_at IS NULL AND expires_at>?').get(tokenHash(token),Date.now());
+    const session=db.prepare('SELECT user_id FROM sessions WHERE token_hash=? AND revoked_at IS NULL AND expires_at>?').get(tokenHash(token),now);
     if(session)return 'account:'+session.user_id;
   }
   return 'ip:'+ipKeyGenerator(req.ip||req.socket.remoteAddress||'127.0.0.1');
@@ -101,6 +114,7 @@ function accountOrIpRateKey(req){
 const apiLimit=rateLimit({windowMs:60000,limit:300,keyGenerator:accountOrIpRateKey,standardHeaders:'draft-7',legacyHeaders:false});
 const authLimit=rateLimit({windowMs:15*60000,limit:8,skipSuccessfulRequests:true,standardHeaders:'draft-7',legacyHeaders:false});
 const registerLimit=rateLimit({windowMs:3600000,limit:4,standardHeaders:'draft-7',legacyHeaders:false});
+const bridgeLimit=rateLimit({windowMs:60000,limit:30,standardHeaders:'draft-7',legacyHeaders:false});
 const gameLimit=rateLimit({windowMs:60000,limit:35,keyGenerator:accountOrIpRateKey,standardHeaders:'draft-7',legacyHeaders:false});
 const combatLimit=rateLimit({windowMs:60000,limit:120,keyGenerator:accountOrIpRateKey,standardHeaders:'draft-7',legacyHeaders:false});
 app.use('/api',apiLimit);
@@ -143,7 +157,7 @@ const tokenHash=x=>createHash('sha256').update(x).digest('hex');
 const parseCookies=h=>Object.fromEntries((h||'').split(';').map(x=>x.trim()).filter(Boolean).map(x=>{const i=x.indexOf('=');return i<0?[x,'']:[x.slice(0,i),decodeURIComponent(x.slice(i+1))]}));
 const csrfFor=t=>createHmac('sha256',t).update('thien-menh-csrf-v1').digest('base64url');
 function setCookie(res,t,maxAge=Math.floor(TTL/1000)){
-  const parts=[COOKIE+'='+encodeURIComponent(t),'Path=/','HttpOnly','SameSite=Strict','Max-Age='+maxAge];
+  const parts=[COOKIE+'='+encodeURIComponent(t),'Path=/','HttpOnly','SameSite=Lax','Max-Age='+maxAge];
   if(secureCookie)parts.push('Secure');
   res.setHeader('Set-Cookie',parts.join('; '));
 }
@@ -159,16 +173,32 @@ function issueSession(userId,res){
   return csrfFor(token);
 }
 function auth(req,res,next){
+  const now=Date.now();
+  const authorization=req.get('authorization')||'';
+  const match=/^Bearer ([A-Za-z0-9_-]{40,128})$/.exec(authorization);
+  if(match){
+    const row=db.prepare("SELECT a.id AS accessTokenId,a.user_id,s.id AS sid,s.token_hash AS sessionTokenHash,s.last_seen_at,u.username,u.role FROM api_access_tokens a JOIN sessions s ON s.id=a.session_id JOIN users u ON u.id=a.user_id WHERE a.token_hash=? AND a.revoked_at IS NULL AND a.expires_at>? AND s.revoked_at IS NULL AND s.expires_at>?").get(tokenHash(match[1]),now,now);
+    if(!row)return res.status(401).json({error:'Mã truy cập đã hết hạn hoặc bị thu hồi. Hãy đăng nhập lại.'});
+    if(now-row.last_seen_at>300000)db.prepare('UPDATE sessions SET last_seen_at=? WHERE id=?').run(now,row.sid);
+    req.user={id:row.user_id,username:row.username,role:row.role,sessionId:row.sid};
+    req.authMode='bearer';
+    req.accessTokenId=row.accessTokenId;
+    req.sessionTokenHash=row.sessionTokenHash;
+    return next();
+  }
   const token=parseCookies(req.headers.cookie)[COOKIE];
   if(!token||token.length>256)return res.status(401).json({error:'Vui lòng đăng nhập.'});
-  const now=Date.now();
   const row=db.prepare("SELECT s.id AS sid,s.user_id,u.username,u.role,s.last_seen_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>?").get(tokenHash(token),now);
   if(!row){clearCookie(res);return res.status(401).json({error:'Phiên đăng nhập đã hết hạn hoặc bị thu hồi.'})}
   if(now-row.last_seen_at>300000)db.prepare('UPDATE sessions SET last_seen_at=? WHERE id=?').run(now,row.sid);
   req.user={id:row.user_id,username:row.username,role:row.role,sessionId:row.sid};
+  req.authMode='cookie';
+  req.sessionTokenHash=tokenHash(token);
   next();
 }
 function csrf(req,res,next){
+  // An explicit Authorization bearer token is not ambient browser state and is not sent by HTML forms.
+  if(req.authMode==='bearer')return next();
   const token=parseCookies(req.headers.cookie)[COOKIE]||'',given=req.get('x-csrf-token')||'';
   if(!token||given.length<32||given.length>128)return res.status(403).json({error:'Thiếu mã CSRF.'});
   const a=Buffer.from(tokenHash(given),'hex'),b=Buffer.from(tokenHash(csrfFor(token)),'hex');
@@ -251,6 +281,73 @@ function state(cid,uid){
   const drops=db.prepare('SELECT id,item_json,expires_at AS expiresAt FROM loot_drops WHERE character_id=? AND claimed_at IS NULL AND expires_at>?').all(cid,Date.now()).map(x=>({id:x.id,item:JSON.parse(x.item_json),expiresAt:x.expiresAt}));
   return {...base,bossDefeated:!!base.bossDefeated,inventory,equipment,unclaimedDrops:drops};
 }
+function bridgeParameters(req){
+  const rawRedirect=String(req.query.redirect_uri||'');
+  const state=String(req.query.state||'');
+  const challenge=String(req.query.code_challenge||'');
+  const mode=req.query.mode==='register'?'register':'login';
+  let redirect;
+  try{redirect=new URL(rawRedirect)}catch{return null}
+  if(redirect.origin!==rawRedirect||!bridgeOrigins.has(redirect.origin)||!/^[-_A-Za-z0-9]{32,128}$/.test(state)||!/^[-_A-Za-z0-9]{43}$/.test(challenge))return null;
+  return {redirectOrigin:redirect.origin,state,challenge,mode};
+}
+function issueBridgeCode(sessionId,userId,redirectOrigin,challenge){
+  const code=randomBytes(32).toString('base64url'),now=Date.now();
+  db.transaction(()=>{
+    db.prepare('DELETE FROM auth_bridge_codes WHERE expires_at<? OR used_at IS NOT NULL').run(now);
+    db.prepare('INSERT INTO auth_bridge_codes(code_hash,user_id,session_id,redirect_origin,challenge,created_at,expires_at) VALUES(?,?,?,?,?,?,?)')
+      .run(tokenHash(code),userId,sessionId,redirectOrigin,challenge,now,now+AUTH_BRIDGE_CODE_TTL);
+  })();
+  return code;
+}
+app.get('/auth/bridge',bridgeLimit,(req,res)=>{
+  const params=bridgeParameters(req);
+  if(!params)return res.status(400).type('text').send('Yêu cầu xác thực liên miền không hợp lệ.');
+  const cookie=parseCookies(req.headers.cookie)[COOKIE]||'';
+  let session=null;
+  if(cookie&&cookie.length<=256){
+    session=db.prepare('SELECT s.id AS sessionId,s.user_id AS userId FROM sessions s WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>?').get(tokenHash(cookie),Date.now());
+    if(!session)clearCookie(res);
+  }
+  res.setHeader('Cache-Control','no-store');
+  res.setHeader('Referrer-Policy','no-referrer');
+  if(session){
+    const code=issueBridgeCode(session.sessionId,session.userId,params.redirectOrigin,params.challenge);
+    const destination=new URL(params.redirectOrigin+'/');
+    destination.hash=new URLSearchParams({tm_auth_code:code,tm_state:params.state}).toString();
+    return res.redirect(303,destination.toString());
+  }
+  try{
+    const html=readFileSync(resolve(publicDir,'bridge.html'),'utf8');
+    res.type('html').send(html);
+  }catch(error){res.status(500).type('text').send('Không tải được cổng xác thực.')}
+});
+app.post('/api/auth/bridge/exchange',bridgeLimit,(req,res)=>{
+  const origin=req.get('origin')||'';
+  if(!origin||!bridgeOrigins.has(origin))return res.status(403).json({error:'Nguồn xác thực không được phép.'});
+  const parsed=z.object({code:z.string().min(32).max(128),verifier:z.string().regex(/^[-_A-Za-z0-9]{43,128}$/)}).strict().safeParse(req.body);
+  if(!parsed.success)return res.status(400).json({error:'Mã xác thực không hợp lệ.'});
+  const {code,verifier}=parsed.data,now=Date.now();
+  const expected=createHash('sha256').update(verifier).digest('base64url');
+  const issued=db.transaction(()=>{
+    const row=db.prepare('SELECT b.user_id AS userId,b.session_id AS sessionId,b.challenge,s.revoked_at AS revokedAt,s.expires_at AS sessionExpires,u.username,u.role FROM auth_bridge_codes b JOIN sessions s ON s.id=b.session_id JOIN users u ON u.id=b.user_id WHERE b.code_hash=? AND b.redirect_origin=? AND b.used_at IS NULL AND b.expires_at>?').get(tokenHash(code),origin,now);
+    if(!row||row.revokedAt!==null||row.sessionExpires<=now)return null;
+    const a=Buffer.from(row.challenge),b=Buffer.from(expected);
+    if(a.length!==b.length||!timingSafeEqual(a,b))return null;
+    const changed=db.prepare('UPDATE auth_bridge_codes SET used_at=? WHERE code_hash=? AND used_at IS NULL').run(now,tokenHash(code));
+    if(changed.changes!==1)return null;
+    const accessToken=randomBytes(48).toString('base64url'),expiresAt=now+API_ACCESS_TTL;
+    db.prepare('DELETE FROM api_access_tokens WHERE expires_at<? OR revoked_at IS NOT NULL').run(now);
+    const activeTokens=db.prepare('SELECT id FROM api_access_tokens WHERE session_id=? AND revoked_at IS NULL AND expires_at>? ORDER BY created_at DESC').all(row.sessionId,now);
+    for(const oldToken of activeTokens.slice(7))db.prepare('UPDATE api_access_tokens SET revoked_at=? WHERE id=?').run(now,oldToken.id);
+    db.prepare('INSERT INTO api_access_tokens(id,user_id,session_id,token_hash,created_at,expires_at) VALUES(?,?,?,?,?,?)')
+      .run(randomUUID(),row.userId,row.sessionId,tokenHash(accessToken),now,expiresAt);
+    return {accessToken,expiresAt,user:{id:row.userId,username:row.username,role:row.role}};
+  })();
+  if(!issued)return res.status(401).json({error:'Mã xác thực đã hết hạn, đã sử dụng hoặc không hợp lệ.'});
+  res.setHeader('Cache-Control','no-store');
+  res.json(issued);
+});
 app.get(['/', '/index.html'],(req,res,next)=>{
   try{let html=readFileSync(resolve(publicDir,'index.html'),'utf8');html=html.replace(/<script\b/gi,'<script nonce="'+res.locals.nonce+'"');res.type('html').send(html)}catch(e){next(e)}
 });
@@ -262,6 +359,8 @@ function runSafeMaintenance(){
     db.transaction(()=>{
       db.prepare("UPDATE combat_encounters SET status='expired',updated_at=? WHERE status='active' AND expires_at<=?").run(now,now);
       db.prepare('DELETE FROM loot_drops WHERE expires_at<? OR (claimed_at IS NOT NULL AND claimed_at<?)').run(now,now-86400000);
+      db.prepare('DELETE FROM auth_bridge_codes WHERE expires_at<? OR used_at IS NOT NULL').run(now);
+      db.prepare('DELETE FROM api_access_tokens WHERE expires_at<? OR revoked_at IS NOT NULL').run(now-86400000);
       db.prepare('DELETE FROM sessions WHERE (expires_at<? OR revoked_at IS NOT NULL) AND last_seen_at<?').run(now-30*86400000,now-30*86400000);
       db.prepare('DELETE FROM anti_cheat_events WHERE created_at<?').run(now-90*86400000);
       db.prepare('DELETE FROM anti_cheat_state WHERE restricted_until<? AND updated_at<?').run(now,now-90*86400000);
@@ -320,9 +419,9 @@ app.post('/api/auth/login',authLimit,async(req,res)=>{
   res.json({user:{id:user.id,username:user.username,role:user.role},csrfToken});
 });
 app.get('/api/auth/me',auth,(req,res)=>res.json({user:db.prepare('SELECT id,username,role,created_at AS createdAt FROM users WHERE id=?').get(req.user.id)}));
-app.get('/api/auth/csrf',auth,(req,res)=>res.setHeader('Cache-Control','no-store').json({csrfToken:csrfFor(parseCookies(req.headers.cookie)[COOKIE])}));
-app.post('/api/auth/logout',auth,csrf,(req,res)=>{db.prepare('UPDATE sessions SET revoked_at=? WHERE id=?').run(Date.now(),req.user.sessionId);clearCookie(res);res.json({ok:true})});
-app.post('/api/auth/logout-all',auth,csrf,(req,res)=>{db.prepare('UPDATE sessions SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL').run(Date.now(),req.user.id);clearCookie(res);res.json({ok:true})});
+app.get('/api/auth/csrf',auth,(req,res)=>res.setHeader('Cache-Control','no-store').json({csrfToken:req.authMode==='bearer'?null:csrfFor(parseCookies(req.headers.cookie)[COOKIE]),bearer:req.authMode==='bearer'}));
+app.post('/api/auth/logout',auth,csrf,(req,res)=>{const now=Date.now();db.prepare('UPDATE sessions SET revoked_at=? WHERE id=?').run(now,req.user.sessionId);db.prepare('UPDATE api_access_tokens SET revoked_at=? WHERE session_id=? AND revoked_at IS NULL').run(now,req.user.sessionId);clearCookie(res);res.json({ok:true})});
+app.post('/api/auth/logout-all',auth,csrf,(req,res)=>{const now=Date.now();db.prepare('UPDATE sessions SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL').run(now,req.user.id);db.prepare('UPDATE api_access_tokens SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL').run(now,req.user.id);clearCookie(res);res.json({ok:true})});
 app.get('/api/account/sessions',auth,(req,res)=>{
   const sessions=db.prepare('SELECT id,created_at AS createdAt,last_seen_at AS lastSeenAt,expires_at AS expiresAt,CASE WHEN id=? THEN 1 ELSE 0 END AS current FROM sessions WHERE user_id=? AND revoked_at IS NULL AND expires_at>? ORDER BY created_at DESC').all(req.user.sessionId,req.user.id,Date.now());
   res.json({sessions});
