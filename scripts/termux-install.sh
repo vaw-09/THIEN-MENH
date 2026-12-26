@@ -15,13 +15,19 @@ pkg install -y git python clang make pkg-config libsqlite openssl nodejs-lts npm
 command -v node >/dev/null
 command -v npm >/dev/null
 command -v python3 >/dev/null
+NODE_VERSION="$(node -p 'process.versions.node')"
 NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])')"
-if (( NODE_MAJOR < 24 )); then echo "Node.js >=24 is required. Found $(node --version)." >&2; exit 1; fi
-export GYP_DEFINES="android_ndk_path=''"
-export npm_config_python="$(command -v python3)"
-export npm_config_nodedir="$PREFIX"
-export npm_config_build_from_source=true
-mkdir -p "$HOME/.gyp" "$ROOT/data" "$ROOT/backups" "$ROOT/logs"
+NODE_MINOR="$(node -p 'Number(process.versions.node.split(".")[1])')"
+if (( NODE_MAJOR < 24 || (NODE_MAJOR == 24 && NODE_MINOR < 15) )); then
+  echo "Node.js >=24.15.0 is required by the pinned native build toolchain. Found $(node --version)." >&2
+  exit 1
+fi
+NPM_MAJOR="$(npm --version | cut -d. -f1)"
+if (( NPM_MAJOR < 12 )); then
+  echo "npm >=12 is required for the project's reviewed per-package install-script policy. Found $(npm --version)." >&2
+  exit 1
+fi
+export GYP_DEFINES="android_ndk_path=''"mkdir -p "$HOME/.gyp" "$ROOT/data" "$ROOT/backups" "$ROOT/logs"
 if [[ ! -f "$HOME/.gyp/include.gypi" ]]; then
   printf '%s\n' '{"variables":{"android_ndk_path":""}}' > "$HOME/.gyp/include.gypi"
 fi
@@ -42,8 +48,9 @@ else
   echo "Existing .env preserved. Doctor will verify local-only host and backup key settings."
 fi
 echo "Installing dependencies and compiling Android native addons..."
-npm install --build-from-source --no-audit --no-fund
+npm install --include=dev --no-audit --no-fund
 node scripts/termux-ensure-backup-key.mjs
+node scripts/termux-build-native.mjs
 node --input-type=module -e "import Database from 'better-sqlite3'; import argon2 from 'argon2'; import {WebSocketServer} from 'ws'; const db=new Database(':memory:'); db.prepare('select 1').get(); db.close(); if(typeof argon2.hash!=='function'||typeof WebSocketServer!=='function') process.exit(1); console.log('SQLite + Argon2 + WebSocket runtime modules load.');"
 npm run security:scan
 npm run verify:game
