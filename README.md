@@ -106,3 +106,8 @@ The Termux installer now targets Node.js 24.15+ and npm 12+, explicitly denies t
 ## Neocities website and Termux game hosting
 
 The project includes a static Neocities publishing workflow and a first-party PKCE login bridge for the Android Termux game server. See [docs/NEOCITIES_TERMUX.md](docs/NEOCITIES_TERMUX.md) for the current `cotatcabeta.neocities.org` deployment profile, VPS reverse tunnel and required GitHub Actions settings.
+
+
+## Neocities manual upload package and separate API
+
+See [docs/NEOCITIES_UPLOAD_PACKAGE.md](./docs/NEOCITIES_UPLOAD_PACKAGE.md) for the downloadable ZIP workflow, exact manual upload steps for `cotatcabeta.neocities.org`, the static-file boundary, and how the separate Node.js API + WebSocket simulation run on Termux behind a public HTTPS reverse tunnel. The Platform Build now publishes a `THIEN_MENH_NEOCITIES_UPLOAD-<commit>` artifact containing a ready-to-extract website ZIP and SHA-256 checksum.
