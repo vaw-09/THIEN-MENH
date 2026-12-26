@@ -85,7 +85,7 @@ test('cross-origin frontend clients use bearer auth and omit third-party cookies
   const bridge = readFileSync(resolve(root, 'public/bridge.js'), 'utf8');
   const server = readFileSync(resolve(root, 'server.js'), 'utf8');
   const simulation = readFileSync(resolve(root, 'simulation-server.js'), 'utf8');
-  assert.match(portal, /credentials:CROSS_ORIGIN_API\?'omit':'same-origin'/);
+  assert.match(portal, /apiCredentials=CROSS_ORIGIN_API\\?'omit':'same-origin'/);
   assert.match(portal, /Authorization='Bearer '\+state\.accessToken/);
   assert.match(portal, /code_challenge:challenge/);
   assert.match(portal, /\/api\/auth\/bridge\/exchange/);
@@ -122,6 +122,7 @@ test('Neocities deployer protects the target site and supports default free subd
   assert.match(deploy, /defaultSiteHost/);
   assert.match(deploy, /info\.domain/);
   assert.match(deploy, /Custom domains require Neocities Supporter/);
+  assert.doesNotMatch(deploy, /NEOCITIES_REQUIRE_SUPPORTER/);
   assert.match(deploy, /10 \* 60 \* 1000/);
   assert.doesNotMatch(deploy, /apiKey\s*=\s*['"][^'"]{12,}/);
 });
