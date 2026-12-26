@@ -50,7 +50,7 @@ db.exec([
   "CREATE TABLE IF NOT EXISTS anti_cheat_events(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,character_id TEXT,encounter_id TEXT,signal TEXT NOT NULL,severity INTEGER NOT NULL,metadata_json TEXT NOT NULL,created_at INTEGER NOT NULL)",
   "CREATE INDEX IF NOT EXISTS idx_anti_cheat_owner_time ON anti_cheat_events(user_id,created_at)",
   "CREATE TABLE IF NOT EXISTS anti_cheat_state(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,window_started_at INTEGER NOT NULL,strike_count INTEGER NOT NULL DEFAULT 0,restricted_until INTEGER NOT NULL DEFAULT 0,updated_at INTEGER NOT NULL)",
-  "CREATE TABLE IF NOT EXISTS shop_transactions(id TEXT PRIMARY KEY,character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,request_id TEXT NOT NULL,item_key TEXT NOT NULL,price INTEGER NOT NULL CHECK(price>=0),inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id),created_at INTEGER NOT NULL,UNIQUE(character_id,request_id))"
+  "CREATE TABLE IF NOT EXISTS shop_transactions(id TEXT PRIMARY KEY,character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,request_id TEXT NOT NULL,item_key TEXT NOT NULL,price INTEGER NOT NULL CHECK(price>=0),inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id) ON DELETE CASCADE,created_at INTEGER NOT NULL,UNIQUE(character_id,request_id))"
 ].join(';'));
 if (!db.pragma('table_info(users)').some(c => c.name === 'role')) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'");
 if (!db.pragma('table_info(game_states)').some(c => c.name === 'spirit_stones')) db.exec("ALTER TABLE game_states ADD COLUMN spirit_stones INTEGER NOT NULL DEFAULT 0 CHECK(spirit_stones>=0)");
