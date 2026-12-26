@@ -10,6 +10,7 @@ check "npm available" command -v npm
 check "npm >=12 install-script policy" node --input-type=module -e "import {execFileSync} from 'node:child_process';const v=execFileSync('npm', ['--version'], {encoding:'utf8'}).trim();if(Number(v.split('.')[0])<12)process.exit(1)"
 check "Python 3" command -v python3
 check "Clang" command -v clang
+check "LLVM archive tool" bash -c 'command -v llvm-ar >/dev/null || command -v ar >/dev/null'
 check "Make" command -v make
 check "pkg-config" command -v pkg-config
 check "curl available" command -v curl
