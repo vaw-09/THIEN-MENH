@@ -76,17 +76,19 @@ test('WebSocket reports RTT and accepts 20 Hz movement without rate-limit discon
   const db = new Database(database);
   db.exec([
     'CREATE TABLE users(id TEXT PRIMARY KEY, username TEXT NOT NULL)',
-    'CREATE TABLE sessions(user_id TEXT NOT NULL, token_hash TEXT NOT NULL, expires_at INTEGER NOT NULL, revoked_at INTEGER)',
+    'CREATE TABLE sessions(id TEXT PRIMARY KEY, user_id TEXT NOT NULL, token_hash TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, last_seen_at INTEGER NOT NULL, revoked_at INTEGER)',
+    'CREATE TABLE api_access_tokens(id TEXT PRIMARY KEY, user_id TEXT NOT NULL, session_id TEXT NOT NULL, token_hash TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, revoked_at INTEGER)',
     'CREATE TABLE characters(id TEXT PRIMARY KEY, user_id TEXT NOT NULL, name TEXT NOT NULL, data_json TEXT NOT NULL)'
   ].join(';'));
 
   const userId = '00000000-0000-4000-8000-000000000001';
   const characterId = '00000000-0000-4000-8000-000000000002';
+  const sessionId = '00000000-0000-4000-8000-000000000003';
   const token = randomBytes(32).toString('base64url');
-  const tokenHash = createHash('sha256').update(token).digest('hex');
+  const sessionTokenHash = createHash('sha256').update(token).digest('hex');
   const now = Date.now();
   db.prepare('INSERT INTO users(id,username) VALUES(?,?)').run(userId, 'latency_test');
-  db.prepare('INSERT INTO sessions(user_id,token_hash,expires_at,revoked_at) VALUES(?,?,?,NULL)').run(userId, tokenHash, now + 60000);
+  db.prepare('INSERT INTO sessions(id,user_id,token_hash,created_at,expires_at,last_seen_at,revoked_at) VALUES(?,?,?,?,?,?,NULL)').run(sessionId,userId,sessionTokenHash,now,now+60000,now);
   db.prepare('INSERT INTO characters(id,user_id,name,data_json) VALUES(?,?,?,?)').run(characterId, userId, 'Latency Test', '{}');
 
   const port = await freePort();
@@ -109,9 +111,10 @@ test('WebSocket reports RTT and accepts 20 Hz movement without rate-limit discon
   child.stdout.on('data', chunk => output += chunk.toString());
   child.stderr.on('data', chunk => output += chunk.toString());
 
-  let socket;
+  let socket, bearerSocket;
   t.after(async () => {
     if (socket && socket.readyState !== WebSocket.CLOSED) socket.terminate();
+    if (bearerSocket && bearerSocket.readyState !== WebSocket.CLOSED) bearerSocket.terminate();
     if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
     if (child.exitCode === null && child.signalCode === null) {
       await Promise.race([once(child, 'exit'), sleep(2500)]);
@@ -155,6 +158,27 @@ test('WebSocket reports RTT and accepts 20 Hz movement without rate-limit discon
   assert.equal(socket.readyState, WebSocket.OPEN);
   assert.equal(packets.some(packet => packet.type === 'error' && packet.code === 'rate_limited'), false);
 
+  // A cross-origin Neocities client authenticates WSS with a short-lived bearer
+  // in Sec-WebSocket-Protocol, never in the URL or a third-party cookie.
+  await new Promise(resolve => { socket.once('close', resolve); socket.close(1000); });
+  const accessToken = randomBytes(48).toString('base64url');
+  const accessTokenId = '00000000-0000-4000-8000-000000000004';
+  const accessTokenHash = createHash('sha256').update(accessToken).digest('hex');
+  db.prepare('INSERT INTO api_access_tokens(id,user_id,session_id,token_hash,created_at,expires_at,revoked_at) VALUES(?,?,?,?,?,?,NULL)')
+    .run(accessTokenId,userId,sessionId,accessTokenHash,Date.now(),Date.now()+60000);
+  bearerSocket = new WebSocket('ws://127.0.0.1:' + port + '/ws?characterId=' + characterId, ['tm-auth.v1','tm-token.'+accessToken], {
+    headers: { Origin: origin },
+    handshakeTimeout: 5000
+  });
+  const bearerPackets = [];
+  bearerSocket.on('message', raw => {
+    try { bearerPackets.push(JSON.parse(raw.toString())); } catch {}
+  });
+  await once(bearerSocket, 'open');
+  assert.equal(bearerSocket.protocol, 'tm-auth.v1');
+  const bearerWelcome = await waitForPacket(bearerPackets, packet => packet.type === 'welcome');
+  assert.equal(bearerWelcome.player.characterId, characterId);
+
   const client = readFileSync(resolve(root, 'public/runtime/mmo-client.js'), 'utf8');
   const bridge = readFileSync(resolve(root, 'public/runtime/renderer-bridge.js'), 'utf8');
   const simulation = readFileSync(resolve(root, 'simulation-server.js'), 'utf8');
@@ -164,4 +188,6 @@ test('WebSocket reports RTT and accepts 20 Hz movement without rate-limit discon
   assert.match(bridge, /now-state\.lastMoveAt>=50/);
   assert.match(simulation, /MAX_MESSAGES_PER_SECOND = 40/);
   assert.match(simulation, /nextTickAt \+= tickIntervalMs/);
+  assert.match(simulation, /tm-token\./);
+  assert.match(simulation, /accessTokenStillValid/);
 });
