@@ -37,6 +37,7 @@ set_env NODE_ENV production
 set_env HOST 127.0.0.1
 set_env SIM_HOST 127.0.0.1
 set_env CORS_ORIGINS "$SITE_ORIGIN,https://$PUBLIC_HOST"
+set_env AUTH_BRIDGE_REDIRECT_ORIGINS "$SITE_ORIGIN"
 set_env TRUST_PROXY_HOPS 1
 set_env PORT 8787
 set_env SIM_PORT 8790
