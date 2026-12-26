@@ -64,6 +64,18 @@ try {
   const expected = process.env.NEOCITIES_EXPECTED_SITE || '';
   if (!expected) throw new Error('Set NEOCITIES_EXPECTED_SITE as a GitHub Actions variable to prevent publishing to an unintended Neocities site.');
   if (expected !== info.sitename) throw new Error('API key belongs to "' + info.sitename + '", not expected site "' + expected + '".');
+  const websiteOrigin = process.env.TM_WEBSITE_ORIGIN || '';
+  let websiteHost = '';
+  try {
+    const website = new URL(websiteOrigin);
+    if (website.protocol !== 'https:' || website.username || website.password || website.pathname !== '/' || website.search || website.hash) throw new Error();
+    websiteHost = website.hostname.toLowerCase();
+  } catch {
+    throw new Error('Set TM_WEBSITE_ORIGIN to the verified HTTPS custom domain configured on Neocities.');
+  }
+  if (String(info.domain || '').toLowerCase() !== websiteHost) {
+    throw new Error('Neocities site domain does not match TM_WEBSITE_ORIGIN. Configure and verify the exact custom domain in Neocities Settings first.');
+  }
   process.stdout.write('Neocities target site: ' + info.sitename +
     ' (custom-domain supporter: ' + (info.supporter ? 'yes' : 'no') + ')\n');
 
