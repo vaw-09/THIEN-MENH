@@ -20,13 +20,13 @@ function makeMixer(root,clips){
  if(!root||!Array.isArray(clips)||!clips.length)return null;
  const mixer=new state.renderer.THREE.AnimationMixer(root),actions=new Map();
  for(const clip of clips)actions.set(clip.name,mixer.clipAction(clip));
- return {mixer,actions,clips,current:null,stateName:null,play(name,fade=.18){
+ return {mixer,actions,clips,current:null,stateName:null,play(name,fade=.18,oneShot=false){
    const clip=chooseClip(this.clips,name);if(!clip)return;
    const next=this.actions.get(clip.name);if(!next)return;
    if(this.current===next)return;
-   next.reset().fadeIn(fade).play();
+   next.reset();if(oneShot){next.setLoop(state.renderer.THREE.LoopOnce,1);next.clampWhenFinished=true}else{next.setLoop(state.renderer.THREE.LoopRepeat,Infinity);next.clampWhenFinished=false}next.fadeIn(fade).play();
    if(this.current)this.current.fadeOut(fade);
-   this.current=next;this.stateName=name;
+   this.current=next;this.stateName=name;return clip.duration;
  }};
 }
 function setHeroAnimation(name){
@@ -81,6 +81,7 @@ function attach(api){
  if(mmo){
   state.unsubscribe=mmo.subscribe(event=>{
    if(event.type==='snapshot')applySnapshot(event.payload);
+    if(event.type==='combat_emote'){const packet=event.payload||{},remote=state.remotes.get(packet.characterId);if(remote?.controller){const duration=remote.controller.play(packet.action,.06,true)||.5;remote.actionUntil=performance.now()+Math.min(3,Math.max(.2,duration))*1000}}
    if(event.type==='open')window.dispatchEvent(new CustomEvent('tm:multiplayer-ready'));
   });
   if(!mmo.getStatus||mmo.getStatus()==='idle')mmo.connect();
