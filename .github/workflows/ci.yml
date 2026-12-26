@@ -34,6 +34,8 @@ jobs:
           node --check scripts/self-heal.js
           node --check scripts/load-test-100.js
           node --check public/portal.js
+          node --check public/combat-client.js
+          node --check public/runtime/config.js
           node --check simulation-server.js
           node --check src/simulation-core.js
           node --check public/runtime/quality.js
