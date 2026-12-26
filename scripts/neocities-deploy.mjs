@@ -66,6 +66,10 @@ try {
   process.stdout.write('Neocities target site: ' + info.sitename +
     ' (custom-domain supporter: ' + (info.supporter ? 'yes' : 'no') + ')\n');
 
+  if (process.env.NEOCITIES_REQUIRE_SUPPORTER !== '0' && info.supporter !== true) {
+    throw new Error('This deployment is configured for a custom domain. Activate Neocities Supporter before publishing.');
+  }
+
   const files = await walk(root);
   if (!files.length) throw new Error('Publish directory is empty.');
   const changed = [];
@@ -85,6 +89,15 @@ try {
 
   if (!changed.length) {
     process.stdout.write('Neocities is already up to date; no files uploaded.\n');
+    process.exit(0);
+  }
+
+  // Neocities asks API clients to keep recurring updates at least ten minutes apart.
+  const lastUpdated = Date.parse(info.last_updated || '');
+  const ageMs = Date.now() - lastUpdated;
+  if (Number.isFinite(lastUpdated) && ageMs >= 0 && ageMs < 10 * 60 * 1000) {
+    const retryMinutes = Math.ceil((10 * 60 * 1000 - ageMs) / 60000);
+    process.stdout.write('Publish deferred to respect Neocities update guidance. Retry in about ' + retryMinutes + ' minute(s).\\n');
     process.exit(0);
   }
 
