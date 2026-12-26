@@ -37,10 +37,12 @@ test('Termux native builder creates bounded, explicit node-gyp plans for each ad
 test('Termux installer no longer passes removed npm config flags or environment variables', () => {
   const installer = readFileSync(resolve(root, 'scripts/termux-install.sh'), 'utf8');
   assert.match(installer, /npm install --include=dev --no-audit --no-fund/);
-  assert.match(installer, /binutils-is-llvm/);
+  assert.match(installer, /pkg install -y git python clang llvm lld make/);
+  assert.doesNotMatch(installer, /binutils-is-llvm/);
+  assert.match(installer, /command -v llvm-ar/);
   assert.match(installer, /node scripts\/termux-build-native\.mjs/);
   assert.doesNotMatch(installer, /npm install --build-from-source/);
   assert.match(installer, /unset npm_config_build_from_source npm_config_nodedir npm_config_python/);
-  assert.doesNotMatch(installer, /export\\s+npm_config_(build_from_source|nodedir|python)/);
-  assert.doesNotMatch(installer, /npm install[^\\n]*--build-from-source/);
+  assert.doesNotMatch(installer, /export\s+npm_config_(build_from_source|nodedir|python)/);
+  assert.doesNotMatch(installer, /npm install[^\n]*--build-from-source/);
 });
