@@ -9,7 +9,8 @@ const animationPatterns={
  skill:/skill|cast|spell|magic/i,
  dodge:/dodge|roll|evade|dash/i,
  hit:/hit|damage|hurt/i,
- death:/death|die|dead/i,\n parry:/parry|block|guard/i,
+ death:/death|die|dead/i,
+ parry:/parry|block|guard/i,
 };
 function chooseClip(clips,stateName){
  const pattern=animationPatterns[stateName]||animationPatterns.idle;
@@ -31,7 +32,12 @@ function makeMixer(root,clips){
 function setHeroAnimation(name){
  const c=state.heroMixer;if(!c)return;c.play(name,name==='attack'||name==='skill'||name==='dodge'?.08:.2);
 }
-function bindRemoteAnimation(remote){\n if(!state.heroMixer?.clips?.length||remote.controller)return;\n remote.controller=makeMixer(remote.root,state.heroMixer.clips);\n if(remote.controller)remote.controller.play(remote.animationState||'idle',0);\n}\nfunction ensureRemote(player){
+function bindRemoteAnimation(remote){
+ if(!state.heroMixer?.clips?.length||remote.controller)return;
+ remote.controller=makeMixer(remote.root,state.heroMixer.clips);
+ if(remote.controller)remote.controller.play(remote.animationState||'idle',0);
+}
+function ensureRemote(player){
  const api=state.renderer;
  if(!api||!player?.characterId||player.self)return null;
  let remote=state.remotes.get(player.characterId);
@@ -127,7 +133,8 @@ window.addEventListener('tm:boss-asset-ready',event=>{
  const controller=makeMixer(detail.root,detail.animations);
  if(controller){controller.play('idle',0);state.creatureMixers.add(controller)}
 });
-window.addEventListener('tm:combat-animation',event=>setHeroAnimation(event.detail?.state||'attack'));\nwindow.addEventListener('tm:combat-confirmed',event=>{const detail=event.detail||{};if(detail.state)setHeroAnimation(detail.state);const damage=Number(detail.combatEvent?.damage||detail.enemyAction?.damage||0);if(!damage&&!detail.combatEvent)return;let label=document.getElementById('tm-combat-feedback');if(!label){label=document.createElement('div');label.id='tm-combat-feedback';label.setAttribute('aria-live','polite');label.style.cssText='position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:2147483001;padding:8px 14px;border:1px solid #c9a45f;border-radius:999px;background:#071622e8;color:#f6dc9f;font:700 13px system-ui,sans-serif;pointer-events:none;text-shadow:0 1px 8px #000';document.body.append(label)}label.textContent=damage>0?'−'+damage+' HP · MÁY CHỦ XÁC NHẬN':detail.combatEvent?.type==='boss_phase'?'BOSS CHUYỂN GIAI ĐOẠN':'ĐÃ ĐỠ ĐÒN';});
+window.addEventListener('tm:combat-animation',event=>setHeroAnimation(event.detail?.state||'attack'));
+window.addEventListener('tm:combat-confirmed',event=>{const detail=event.detail||{};if(detail.state)setHeroAnimation(detail.state);const damage=Number(detail.combatEvent?.damage||detail.enemyAction?.damage||0);if(!damage&&!detail.combatEvent)return;let label=document.getElementById('tm-combat-feedback');if(!label){label=document.createElement('div');label.id='tm-combat-feedback';label.setAttribute('aria-live','polite');label.style.cssText='position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:2147483001;padding:8px 14px;border:1px solid #c9a45f;border-radius:999px;background:#071622e8;color:#f6dc9f;font:700 13px system-ui,sans-serif;pointer-events:none;text-shadow:0 1px 8px #000';document.body.append(label)}label.textContent=damage>0?'−'+damage+' HP · MÁY CHỦ XÁC NHẬN':detail.combatEvent?.type==='boss_phase'?'BOSS CHUYỂN GIAI ĐOẠN':'ĐÃ ĐỠ ĐÒN';});
 window.addEventListener('tm:qualitychange',event=>state.renderer?.applyQuality?.(event.detail));
 window.addEventListener('pagehide',()=>{
  state.disposed=true;if(state.unsubscribe)state.unsubscribe();
