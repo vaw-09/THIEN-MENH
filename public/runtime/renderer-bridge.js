@@ -73,7 +73,7 @@ function attach(api){
  if(quality)api.applyQuality?.(quality);
  const stream=window.THIEN_MENH_WORLD_STREAM;
  if(stream){
-  state.streamPromise=stream.configure({scene:api.scene,loader:api.gltfLoader,loadRadius:37,retainRadius:58})
+  state.streamPromise=stream.configure({scene:api.scene,loader:api.gltfLoader,renderer:api.renderer,loadRadius:37,retainRadius:58,maxConcurrentLoads:2})
    .then(()=>{state.streamReady=true;return stream.updatePosition(api.getPosition().x+GAME_OFFSET,api.getPosition().z+GAME_OFFSET)})
    .catch(error=>{console.warn('World streaming not ready:',error);state.streamReady=false});
  }
