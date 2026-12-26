@@ -5,7 +5,7 @@
 (()=>{
   'use strict';
   const listeners=new Set(),sequences=new Map();
-  const API_BASE=String(window.THIEN_MENH_CONFIG?.apiBaseUrl||'').replace(/\\/+$/,'');
+  const API_BASE=String(window.THIEN_MENH_CONFIG?.apiBaseUrl||'').replace(/\/+$/,'');
   const apiUrl=path=>API_BASE?new URL(path,API_BASE+'/').href:path;
   const apiCredentials=API_BASE?'include':'same-origin';
   let csrfToken=null,csrfPromise=null;
