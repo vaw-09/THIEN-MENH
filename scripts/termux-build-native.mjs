@@ -3,7 +3,7 @@
  * Build only the native addons that do not ship a usable binary for this runtime.
  * Dependency install hooks stay disabled; this audited project script owns the build.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -50,6 +50,7 @@ function buildPlan(name) {
   if (IS_TERMUX) command.push('--nodedir=' + PREFIX);
   // better-sqlite3 13 uses this GYP variable to force a local N-API build.
   if (name === 'better-sqlite3') command.push('--force_build=1');
+  if (name === 'argon2') command.push('--napi_build_version=8');
   return command;
 }
 
@@ -63,8 +64,9 @@ function runBuild(name) {
   if (IS_TERMUX) {
     env.CC = env.CC || 'clang';
     env.CXX = env.CXX || 'clang++';
-    env.AR = env.AR || 'llvm-ar';
-    env.GYP_DEFINES = [env.GYP_DEFINES || '', "android_ndk_path=''"].filter(Boolean).join(' ');
+    env.AR = env.AR || (existsSync(join(PREFIX, 'bin', 'llvm-ar')) ? join(PREFIX, 'bin', 'llvm-ar') : 'ar');
+    const gypDefines = [env.GYP_DEFINES || '', "android_ndk_path=''", ...(name === 'argon2' ? ['napi_build_version=8'] : [])];
+    env.GYP_DEFINES = gypDefines.filter(Boolean).join(' ');
     const gypHome = join(homedir(), '.gyp');
     const includeGyp = join(gypHome, 'include.gypi');
     mkdirSync(gypHome, { recursive: true });
