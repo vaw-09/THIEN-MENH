@@ -34,8 +34,12 @@ if (Boolean(websiteOrigin) !== Boolean(apiOrigin)) {
 if (requirePublic && (!websiteOrigin || !apiOrigin)) {
   fail('Neocities production deploy requires TM_WEBSITE_ORIGIN and TM_PUBLIC_API_ORIGIN repository variables.');
 }
-if (websiteOrigin && apiOrigin && websiteOrigin === apiOrigin) {
-  fail('Neocities website and Termux API must use separate origins (for example domain.tld and game.domain.tld).');
+if (websiteOrigin && apiOrigin) {
+  const websiteHost = new URL(websiteOrigin).hostname;
+  const apiHost = new URL(apiOrigin).hostname;
+  if (apiHost === websiteHost || !apiHost.endsWith('.' + websiteHost)) {
+    fail('The game API must use a dedicated subdomain of the Neocities website domain (for example https://game.domain.tld under https://domain.tld) so session cookies remain same-site.');
+  }
 }
 if (!existsSync(join(source, 'index.html')) || !existsSync(join(source, 'portal.js'))) {
   fail('public/ is missing the THIÊN MỆNH portal entry files.');
